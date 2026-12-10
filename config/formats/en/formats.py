@@ -1,0 +1,5 @@
+DATE_FORMAT = "m/d/Y"
+SHORT_DATE_FORMAT = "m/d/Y"
+DATETIME_FORMAT = "m/d/Y g:i A"
+SHORT_DATETIME_FORMAT = "m/d/Y g:i A"
+MONTH_DAY_FORMAT = "m/d"

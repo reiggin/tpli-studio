@@ -1,0 +1,72 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+<div class="top">
+  <h1>Projects <span class="muted" style="font-weight:400;font-size:1rem">{{ count }}</span></h1>
+  <div class="actions"><a class="btn primary" href="{% url 'project_new' %}">New project</a></div>
+</div>
+<form class="filters" method="get">
+  <span class="seg"><a class="{% if view == 'board' %}on{% endif %}" href="?view=board&status={{ status }}&who={{ who }}{% if attention %}&attention=1{% endif %}">Board</a><a class="{% if view == 'list' %}on{% endif %}" href="?view=list&status={{ status }}&who={{ who }}{% if attention %}&attention=1{% endif %}">List</a></span>
+  <input type="hidden" name="view" value="{{ view }}">
+  <select class="input" name="status" onchange="this.form.submit()">
+    <option value="active" {% if status == 'active' %}selected{% endif %}>Active and on hold</option>
+    <option value="completed" {% if status == 'completed' %}selected{% endif %}>Completed</option>
+    <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+    <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
+  </select>
+  <select class="input" name="who" onchange="this.form.submit()">
+    <option value="" {% if not who %}selected{% endif %}>Everyone's</option>
+    <option value="me" {% if who == 'me' %}selected{% endif %}>Mine</option>
+  </select>
+  <label class="field inline" style="margin:0"><input type="checkbox" class="check" name="attention" value="1" {% if attention %}checked{% endif %} onchange="this.form.submit()"> Needs attention only</label>
+  {% if view == 'list' %}<select class="input" name="sort" onchange="this.form.submit()">
+    <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Sort: priority</option>
+    <option value="due" {% if sort == 'due' %}selected{% endif %}>Sort: next due date</option>
+    <option value="stage" {% if sort == 'stage' %}selected{% endif %}>Sort: stage</option>
+    <option value="hours" {% if sort == 'hours' %}selected{% endif %}>Sort: hours used</option>
+  </select>{% endif %}
+</form>
+
+{% if view == 'board' %}
+<div class="board">
+  {% for col in columns %}
+  <div class="col">
+    <h3><span>{{ col.name }}</span><span class="count">{{ col.cards|length }}</span></h3>
+    {% for c in col.cards %}
+    <div class="pcard">
+      <div class="top-row"><span class="health {{ c.health }}" title="{{ c.reasons|join:'; ' }}"></span>
+        <div style="flex:1;min-width:0"><a class="nm" href="{% url 'project_detail' c.p.pk %}">{{ c.p }}</a>
+          <div class="meta">{% if c.p.client %}{{ c.p.client.name }} · {% endif %}{{ c.p.get_stage_display }}{% if c.p.status == 'on_hold' %} · <span class="pill">On hold</span>{% endif %}{% if c.p.priority == 1 %} · <span class="pill red">High</span>{% endif %}</div>
+        </div></div>
+      {% if c.budget.estimate %}<div class="meta" style="margin-top:6px"><span class="meter {% if c.budget.percent >= 90 %}red{% elif c.budget.percent >= 75 %}amber{% endif %}"><i style="width:{{ c.budget.bar }}%"></i></span>{{ c.budget.hours|hrs }} of {{ c.budget.estimate|hrs }} hrs</div>
+      {% elif c.budget.hours %}<div class="meta" style="margin-top:6px">{{ c.budget.hours|hrs }} hrs logged</div>{% endif %}
+      {% if c.reasons %}<div class="why {% if c.health == 'red' %}red{% endif %}">{{ c.reasons.0 }}{% if c.reasons|length > 1 %} (+{{ c.reasons|length|add:-1 }} more){% endif %}</div>{% endif %}
+      <div class="next">{% if c.next %}Next: {{ c.next.title }}{% if c.next.due_date %} <span class="muted">· {{ c.next.due_date|date:"m/d" }}</span>{% endif %}{% else %}<span class="muted">No open tasks</span>{% endif %}</div>
+    </div>
+    {% empty %}<div class="muted small" style="padding:6px">None</div>{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card tbl-wrap">
+<table>
+  <thead><tr><th></th><th>Project</th><th>Client</th><th>Stage</th><th>Next task</th><th>Due</th><th>Hours</th><th>Lead</th></tr></thead>
+  <tbody>
+  {% for c in rows %}
+  <tr>
+    <td><span class="health {{ c.health }}" title="{{ c.reasons|join:'; ' }}"></span></td>
+    <td><a href="{% url 'project_detail' c.p.pk %}"><b>{{ c.p }}</b></a>{% if c.p.priority == 1 %} <span class="pill red">High</span>{% endif %}{% if c.reasons %}<div class="small {% if c.health == 'red' %}overdue{% else %}today{% endif %}">{{ c.reasons|join:"; " }}</div>{% endif %}</td>
+    <td>{{ c.p.client.name|default:"" }}</td>
+    <td class="nowrap">{{ c.p.get_stage_display }}</td>
+    <td>{{ c.next.title|default:"" }}</td>
+    <td class="nowrap">{{ c.next.due_date|date:"m/d"|default:"" }}</td>
+    <td class="nowrap">{% if c.budget.estimate %}<span class="meter {% if c.budget.percent >= 90 %}red{% elif c.budget.percent >= 75 %}amber{% endif %}"><i style="width:{{ c.budget.bar }}%"></i></span>{{ c.budget.percent }}%{% else %}{{ c.budget.hours|hrs }}{% endif %}</td>
+    <td>{{ c.p.lead_designer|first_name }}</td>
+  </tr>
+  {% empty %}<tr><td colspan="8" class="empty">No projects match.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<p class="small muted">Dot colors: <span class="health green" style="margin:0 3px"></span>on track, <span class="health amber" style="margin:0 3px"></span>needs a look (stalled, hours running high, milestone close), <span class="health red" style="margin:0 3px"></span>overdue tasks or over the hours cap. Hover a dot for the reason.</p>
+{% endblock %}

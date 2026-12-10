@@ -1,0 +1,33 @@
+{% extends "studio/base.html" %}
+{% block title %}{% if entry %}Edit time{% else %}Log time{% endif %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:720px">
+  <h1 style="margin-bottom:10px">{% if entry %}Edit time{% else %}Log time{% endif %}</h1>
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <div class="form-grid">
+      {% if form.user %}<div class="field">{{ form.user.label_tag }}{{ form.user }}{{ form.user.errors }}</div>{% endif %}
+      <div class="field">{{ form.project.label_tag }}{{ form.project }}{{ form.project.errors }}</div>
+      <div id="choices" class="full form-grid" style="grid-column:1/-1">
+        <div class="field">{{ form.fee_line.label_tag }}{{ form.fee_line }}{{ form.fee_line.errors }}</div>
+        <div class="field">{{ form.task.label_tag }}{{ form.task }}{{ form.task.errors }}</div>
+      </div>
+      <div class="field">{{ form.date.label_tag }}{{ form.date }}{{ form.date.errors }}</div>
+      <div class="field">{{ form.duration.label_tag }}{{ form.duration }}<div class="help">{{ form.duration.help_text }}. Rounds up to the firm's increment.</div>{{ form.duration.errors }}</div>
+      <div class="field full">{{ form.note.label_tag }}{{ form.note }}<div class="help">{{ form.note.help_text }}</div>{{ form.note.errors }}</div>
+      <div class="field inline">{{ form.billable }}{{ form.billable.label_tag }}</div>
+    </div>
+    <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">
+    <button class="btn primary">Save</button> <a class="btn" href="{% if request.GET.next %}{{ request.GET.next }}{% else %}javascript:history.back(){% endif %}">Cancel</a>
+  </form>
+  {% if entry %}<form method="post" action="{% url 'time_delete' entry.pk %}" data-confirm="Delete this time entry?" style="margin-top:14px">{% csrf_token %}<button class="btn danger sm">Delete</button></form>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('id_project').addEventListener('change', function(){
+  if (!this.value) return;
+  htmx.ajax('GET', '{% url "time_choices" %}?project=' + this.value, {target: '#choices', swap: 'innerHTML'});
+});
+</script>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% load static studio_tags %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Studio{% endblock %} | The Plumb Line Interiors</title>
+  <link rel="stylesheet" href="{% static 'studio/app.css' %}">
+  {% block head %}{% endblock %}
+  <script src="{% static 'studio/htmx.min.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% if user.is_authenticated %}
+<div class="shell">
+  <aside class="side" id="site-menu">
+    <a class="brand" href="{% url 'today' %}"><span class="wordmark">The Plumb Line<small>Interiors Studio</small></span></a>
+    <button type="button" class="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="site-menu"><span class="hb-icon" aria-hidden="true"><i></i><i></i><i></i></span>Menu</button>
+    {% with n=request.resolver_match.url_name %}
+    <nav>
+      <a href="{% url 'today' %}" class="{% if n == 'today' %}on{% endif %}">Today{% if nav_due %}<span class="badge-n">{{ nav_due }}</span>{% endif %}</a>
+      <a href="{% url 'projects' %}" class="{% if n|slice:':7' == 'project' or n == 'stage' or n|slice:':3' == 'fee' %}on{% endif %}">Projects</a>
+      <a href="{% url 'tasks' %}" class="{% if n|slice:':4' == 'task' %}on{% endif %}">Tasks</a>
+      <a href="{% url 'timesheet' %}" class="{% if n|slice:':4' == 'time' %}on{% endif %}">Time</a>
+      {% if can_money %}<a href="{% url 'billing' %}" class="{% if n|slice:':7' == 'billing' %}on{% endif %}">Billing</a>{% endif %}
+      <a href="{% url 'leads' %}" class="{% if n|slice:':4' == 'lead' %}on{% endif %}">Leads{% if nav_leads %}<span class="badge-n">{{ nav_leads }}</span>{% endif %}</a>
+      <a href="{% url 'contacts' %}" class="{% if n|slice:':7' == 'contact' %}on{% endif %}">Contacts</a>
+      <a href="{% url 'settings' %}" class="{% if n == 'settings' %}on{% endif %}">Settings</a>
+      {% if user.is_staff %}<a href="/admin/">Admin</a>{% endif %}
+    </nav>
+    {% endwith %}
+    <div class="spacer"></div>
+    <div class="who">{{ user|person }}{% if me %} · {{ me.get_role_display }}{% endif %}<br>
+      <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button class="link-btn" style="color:#e6ddd3">Sign out</button></form>
+    </div>
+    <a class="ver" href="{% url 'changelog' %}" title="What is new" style="color:#b5a797;font-size:.75rem;padding:0 10px">Version {{ studio_version }}</a>
+  </aside>
+  <main>
+    {% if nav_timer %}
+    <form class="timerbar no-print" method="post" action="{% url 'timer_stop' %}">{% csrf_token %}
+      <span class="dot" aria-hidden="true"></span>
+      <span class="clock" data-started="{{ nav_timer.started_at|date:'c' }}" data-base="{{ nav_timer.minutes }}">{{ nav_timer.elapsed_minutes|hm }}</span>
+      <span>on <a href="{% url 'project_detail' nav_timer.project_id %}">{{ nav_timer.project }}</a>{% if nav_timer.fee_line %} · {{ nav_timer.fee_line.label }}{% endif %}</span>
+      <input class="input" name="note" value="{{ nav_timer.note }}" placeholder="What are you working on? (shows on the invoice)" aria-label="Note">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn sm">Stop and log</button>
+    </form>
+    {% endif %}
+    {% if messages %}<div class="msgs">{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% else %}{% block anon %}{% endblock %}{% endif %}
+<script>
+// Running timer clock
+(function(){
+  var c = document.querySelector('.timerbar .clock'); if(!c) return;
+  var start = Date.parse(c.dataset.started), base = parseInt(c.dataset.base || '0', 10);
+  function tick(){ var m = base + Math.floor((Date.now() - start) / 60000); if (m < 0) m = 0;
+    c.textContent = Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
+  tick(); setInterval(tick, 15000);
+})();
+document.addEventListener('submit', function(e){
+  var f = e.target; if (f.dataset.confirm && !confirm(f.dataset.confirm)) e.preventDefault();
+});
+// Phone menu button
+(function(){
+  var btn = document.querySelector('.hamburger'); if(!btn) return;
+  var side = btn.closest('.side');
+  function setOpen(open){ side.classList.toggle('open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu'); }
+  btn.addEventListener('click', function(){ setOpen(!side.classList.contains('open')); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') setOpen(false); });
+  document.addEventListener('click', function(e){ if(side.classList.contains('open') && !side.contains(e.target)) setOpen(false); });
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

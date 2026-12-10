@@ -1,0 +1,75 @@
+{% extends "studio/base.html" %}{% load static %}
+{% block title %}Schedule · {{ project }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'studio/frappe-gantt.css' %}">{% endblock %}
+{% block content %}
+{% include "studio/_project_head.html" %}
+<div class="card">
+  <div class="top" style="margin-bottom:6px">
+    <h2 style="margin:0">Schedule</h2>
+    <span class="seg" id="gantt-modes"><a href="#" data-mode="Day">Days</a><a href="#" data-mode="Week" class="on">Weeks</a><a href="#" data-mode="Month">Months</a></span>
+  </div>
+  <div class="legend"><span><i style="background:#cdb59d"></i>Phase</span><span><i style="background:#6b4f3a"></i>Milestone</span><span><i style="background:#e9e2da"></i>Task due date</span><span><i style="background:#cfe3d4"></i>Done</span></div>
+  <p class="small muted" style="margin:0 0 8px">Drag a bar to move it. Drag a phase's end to change how long it runs. Changes save as you drop them.</p>
+  <div class="gantt-wrap"><div id="gantt"></div></div>
+  <div id="gantt-empty" class="empty" hidden>Nothing to show yet. Add a phase or a milestone below, or give tasks due dates.</div>
+  <div id="gantt-msg" class="small" style="margin-top:6px"></div>
+</div>
+<div class="grid g2">
+  <div class="card">
+    <h2>Phases</h2>
+    <form method="post" action="{% url 'phase_add' project.pk %}" class="inline-form">{% csrf_token %}
+      {{ phase_form.name }}{{ phase_form.start }}{{ phase_form.end }}<button class="btn sm">Add phase</button>
+    </form>
+    <table style="margin-top:10px"><tbody>
+      {% for ph in phases %}<tr><td>{{ ph.name }}</td><td class="nowrap">{{ ph.start|date:"m/d" }} to {{ ph.end|date:"m/d" }}</td>
+        <td><form method="post" action="{% url 'phase_delete' project.pk ph.pk %}" data-confirm="Delete this phase?">{% csrf_token %}<button class="link-btn">Delete</button></form></td></tr>
+      {% empty %}<tr><td class="muted small">No phases. Try Design, Procurement and Install.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  <div class="card">
+    <h2>Milestones</h2>
+    <form method="post" action="{% url 'milestone_add' project.pk %}" class="inline-form">{% csrf_token %}
+      {{ milestone_form.name }}{{ milestone_form.date }}<button class="btn sm">Add milestone</button>
+    </form>
+    <table style="margin-top:10px"><tbody>
+      {% for m in milestones %}<tr><td>{% if m.done %}<s>{{ m.name }}</s>{% else %}&#9670; {{ m.name }}{% endif %}</td><td class="nowrap">{{ m.date|date:"D m/d" }}</td>
+        <td class="nowrap"><form method="post" action="{% url 'milestone_toggle' project.pk m.pk %}" style="display:inline">{% csrf_token %}<button class="link-btn">{% if m.done %}Not done{% else %}Done{% endif %}</button></form>
+        · <form method="post" action="{% url 'milestone_delete' project.pk m.pk %}" style="display:inline" data-confirm="Delete this milestone?">{% csrf_token %}<button class="link-btn">Delete</button></form></td></tr>
+      {% empty %}<tr><td class="muted small">No milestones. Try design presentation, final presentation and install day.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'studio/frappe-gantt.js' %}"></script>
+<script>
+(function(){
+  var csrf = '{{ csrf_token }}', moveUrl = '{% url "gantt_move" project.pk %}', msg = document.getElementById('gantt-msg');
+  function iso(d){ var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); }
+  fetch('{% url "project_gantt_json" project.pk %}', {credentials: 'same-origin'}).then(function(r){ return r.json(); }).then(function(data){
+    if (!data.items.length){ document.getElementById('gantt-empty').hidden = false; document.querySelector('.gantt-wrap').hidden = true; return; }
+    var gantt = new Gantt('#gantt', data.items, {
+      view_mode: 'Week', readonly_progress: true, popup_on: 'click', today_button: true, scroll_to: 'today',
+      bar_height: 24, padding: 14, infinite_padding: false,
+      popup: function(ctx){ ctx.set_subtitle(''); ctx.set_details(ctx.task._start ? ctx.task._start.toLocaleDateString() + (ctx.task.id.indexOf('phase') === 0 ? ' to ' + new Date(ctx.task._end.getTime() - 1).toLocaleDateString() : '') : ''); },
+      on_date_change: function(task, start, end){
+        var endDay = end; // the library already passes the last day (end minus one second)
+        msg.textContent = 'Saving...';
+        fetch(moveUrl, {method: 'POST', credentials: 'same-origin', headers: {'X-CSRFToken': csrf, 'Content-Type': 'application/json'},
+          body: JSON.stringify({id: task.id, start: iso(start), end: iso(endDay)})})
+          .then(function(r){ msg.textContent = r.ok ? 'Saved.' : 'Could not save that move. Reload and try again.'; })
+          .catch(function(){ msg.textContent = 'Could not save that move. Reload and try again.'; });
+      }
+    });
+    // The library sizes the drawing to the box, not the timeline. Stretch it to the full timeline so later dates show when scrolling.
+    function fitWidth(){ var svg = document.querySelector('svg.gantt'), grid = document.querySelector('.grid-background');
+      if (svg && grid) svg.setAttribute('width', grid.getAttribute('width')); }
+    fitWidth(); setTimeout(fitWidth, 60); setTimeout(fitWidth, 400);
+    document.querySelectorAll('#gantt-modes a').forEach(function(a){
+      a.addEventListener('click', function(e){ e.preventDefault(); gantt.change_view_mode(a.dataset.mode); setTimeout(fitWidth, 0);
+        document.querySelectorAll('#gantt-modes a').forEach(function(b){ b.classList.toggle('on', b === a); }); });
+    });
+  });
+})();
+</script>
+{% endblock %}

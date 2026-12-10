@@ -1,0 +1,15 @@
+<div class="field"><label for="id_fee_line">Fee line</label>
+  <select class="input" name="fee_line" id="id_fee_line">
+    <option value="">None</option>
+    {% for l in lines %}<option value="{{ l.pk }}" data-billable="{% if l.default_billable %}1{% endif %}" {% if l.pk == default.pk %}selected{% endif %}>{{ l.label }}</option>{% endfor %}
+  </select></div>
+<div class="field"><label for="id_task">Task</label>
+  <select class="input" name="task" id="id_task"><option value="">None</option>
+    {% for t in tasks %}<option value="{{ t.pk }}">{{ t.title }}</option>{% endfor %}</select></div>
+<script>
+(function(){
+  var sel = document.getElementById('id_fee_line'), box = document.getElementById('id_billable');
+  function sync(){ var o = sel.options[sel.selectedIndex]; if (box && o) box.checked = !!o.dataset.billable; }
+  sel.addEventListener('change', sync); sync();
+})();
+</script>

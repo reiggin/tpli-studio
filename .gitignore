@@ -1,0 +1,16 @@
+# Secrets and private data. Never commit these.
+.env
+*.xlsx
+*.csv
+import_report*.txt
+db.sqlite3
+backups/
+# Build output
+__pycache__/
+*.pyc
+staticfiles/
+.venv/
+venv/
+node_modules/
+.DS_Store
+*.pdf

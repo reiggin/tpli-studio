@@ -1,0 +1,8 @@
+{% extends "studio/base.html" %}
+{% block title %}No account{% endblock %}
+{% block anon %}
+<div class="login-wrap"><div class="card login-card">
+  <h2>No TPLI Studio login for {{ email }}</h2>
+  <p class="muted">Cloudflare let you in, but no Studio login uses this email. Ask Amy or Reiggin to add one in Admin, with this exact email address.</p>
+</div></div>
+{% endblock %}

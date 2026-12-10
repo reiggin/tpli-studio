@@ -1,0 +1,37 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}Time · {{ project }}{% endblock %}
+{% block content %}
+{% include "studio/_project_head.html" %}
+<div class="grid g3" style="margin-bottom:14px">
+  {% for u in usage %}
+  <div class="card stat">
+    <div class="l">{{ u.line.label }}</div>
+    <div class="n">{{ u.hours|hrs }} <span style="font-size:.9rem;font-weight:400" class="muted">hrs{% if u.estimate %} of {{ u.estimate|hrs }}{% endif %}</span></div>
+    {% if u.estimate %}<span class="meter wide {{ u.level }}"><i style="width:{{ u.bar }}%"></i></span><div class="s">{{ u.percent }}% used{% if u.line.is_capped %} of the cap{% endif %}</div>{% endif %}
+    {% if can_money %}
+      {% if u.line.is_hourly %}<div class="s">{{ u.unbilled|usd }} not yet billed · {{ u.billed|usd }} billed</div>
+      {% elif u.effective_rate %}<div class="s">Fixed {{ u.line.amount|usd }} · works out to {{ u.effective_rate|usd }}/hr so far</div>
+      {% elif u.line.amount %}<div class="s">Fixed {{ u.line.amount|usd }}{% if u.line.paid %} · paid{% endif %}</div>{% endif %}
+    {% endif %}
+  </div>
+  {% empty %}<div class="card muted">No fee lines yet.{% if can_money %} <a href="{% url 'fee_line_new' project.pk %}">Add one</a> so time has something to count against.{% endif %}</div>{% endfor %}
+</div>
+<div class="card tbl-wrap">
+  <div class="top" style="margin-bottom:6px"><h2 style="margin:0">{% if can_money %}All time{% else %}Your time{% endif %}</h2><a class="btn sm" href="{% url 'time_new' %}?project={{ project.pk }}">Log time</a></div>
+  <table>
+    <thead><tr><th>Date</th><th>Person</th><th>Fee line</th><th>Note</th><th class="num">Time</th>{% if can_money %}<th class="num">Rate</th><th class="num">Amount</th>{% endif %}<th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+    <tr>
+      <td class="nowrap">{{ e.date|date:"m/d/Y" }}</td><td>{{ e.user|first_name }}</td><td>{{ e.fee_line.label|default:"" }}</td>
+      <td>{{ e.note }}{% if e.task %}<div class="small muted">{{ e.task }}</div>{% endif %}</td>
+      <td class="num">{% if e.running %}<span class="pill amber">running</span>{% else %}{{ e.minutes|hm }}{% endif %}</td>
+      {% if can_money %}<td class="num">{% if e.billable %}{{ e.rate|usd }}{% else %}<span class="muted">non-billable</span>{% endif %}</td><td class="num">{% if e.billable %}{{ e.amount|usd }}{% endif %}</td>{% endif %}
+      <td>{% if e.status == 'billed' %}<span class="pill green">Billed {{ e.invoice_ref }}</span>{% elif e.status == 'approved' %}<span class="pill brand">Approved</span>{% else %}<span class="muted small">Unbilled</span>{% endif %}</td>
+      <td>{% if not e.locked and not e.running %}<a class="small" href="{% url 'time_edit' e.pk %}?next={{ request.get_full_path|urlencode }}">Edit</a>{% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="9" class="empty">No time logged yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

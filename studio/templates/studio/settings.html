@@ -1,0 +1,30 @@
+{% extends "studio/base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1 style="margin-bottom:14px">Settings</h1>
+<div class="grid g2">
+  <div class="card">
+    <h2>Your calendar feed</h2>
+    <p class="small">Add this private link to Google Calendar (Other calendars, then From URL) to see your task due dates and your projects' milestones next to your appointments. Google refreshes it every few hours.</p>
+    <input class="input" readonly value="{{ feed }}" onclick="this.select()">
+    <p class="small muted">Anyone with this link can see your due dates. If it leaks, make a new one.</p>
+    <form method="post" data-confirm="Make a new link? The old one stops working.">{% csrf_token %}<input type="hidden" name="reset_calendar" value="1"><button class="btn sm">Make a new link</button></form>
+  </div>
+  <div class="card">
+    <h2>Website inquiry form</h2>
+    <p class="small">Link the TPLI website's "Start your project" button here. Submissions land in Leads.</p>
+    <input class="input" readonly value="{{ intake_url }}" onclick="this.select()">
+  </div>
+  {% if is_owner and user.is_staff %}
+  <div class="card">
+    <h2>Firm setup (Admin)</h2>
+    <ul class="small">
+      <li><a href="/admin/studio/service/">Rate card</a>: default hourly rate for design, oversight and other services.</li>
+      <li><a href="/admin/auth/user/">Logins and roles</a>: add your admin or a designer, set each role, and any personal rates.</li>
+      <li><a href="/admin/studio/projecttemplate/">Project templates</a>: the tasks each stage creates, and default fee lines.</li>
+      <li><a href="/admin/studio/firmsettings/">Firm settings</a>: time rounding, when a project counts as stalled, budget warnings.</li>
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

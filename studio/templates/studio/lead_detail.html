@@ -1,0 +1,47 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}{{ lead }}{% endblock %}
+{% block content %}
+<div class="top">
+  <div><h1>{{ lead }}</h1><div class="muted">{{ lead.get_source_display }} · received {{ lead.created_at|date:"m/d/Y" }} · {{ lead.get_status_display }}</div></div>
+  <div class="actions">
+    {% if lead.project %}<a class="btn primary" href="{% url 'project_detail' lead.project_id %}">Open the project</a>
+    {% else %}<a class="btn primary" href="{% url 'lead_convert' lead.pk %}">Book the consult: make it a project</a>{% endif %}
+    <a class="btn" href="{% url 'lead_edit' lead.pk %}">Edit</a>
+  </div>
+</div>
+<div class="grid g-main">
+  <div>
+    <div class="card">
+      <h2>Log a call or note</h2>
+      <form method="post">{% csrf_token %}
+        <div class="inline-form" style="align-items:flex-start">
+          <select class="input" name="kind" style="max-width:130px"><option value="call">Call</option><option value="note">Note</option><option value="meeting">Meeting</option></select>
+          <textarea class="input" name="body" rows="2" placeholder="What happened?"></textarea></div>
+        <div class="inline-form" style="margin-top:8px">
+          <label class="small" style="margin:0">Status</label>
+          <select class="input" name="status" style="max-width:220px">{% for v, l in statuses %}{% if v != 'converted' %}<option value="{{ v }}" {% if v == lead.status %}selected{% endif %}>{{ l }}</option>{% endif %}{% endfor %}</select>
+          <label class="small" style="margin:0">Follow up</label><input class="input" type="date" name="follow_up_date" value="{{ lead.follow_up_date|date:'Y-m-d' }}" style="max-width:170px">
+          <button class="btn primary">Save</button></div>
+      </form>
+    </div>
+    <div class="card"><h2>Activity</h2>
+      <ul class="timeline">{% for n in activity %}<li><div class="when">{{ n.created_at|date:"m/d/Y g:i A" }} · {{ n.get_kind_display }}{% if n.author %} · {{ n.author|first_name }}{% endif %}</div><div class="body">{{ n.body }}</div></li>
+      {% empty %}<li class="system"><div class="body muted">Nothing logged yet.</div></li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Details</h2>
+    <dl class="kv">
+      <dt>Phone</dt><dd>{% if lead.phone %}<a href="tel:{{ lead.phone }}">{{ lead.phone }}</a>{% endif %}</dd>
+      <dt>Email</dt><dd>{% if lead.email %}<a href="mailto:{{ lead.email }}">{{ lead.email }}</a>{% endif %}</dd>
+      <dt>Address</dt><dd>{{ lead.address }}</dd>
+      <dt>Project</dt><dd>{{ lead.project_type }}</dd>
+      <dt>Budget</dt><dd>{{ lead.budget_range }}</dd>
+      <dt>Timeline</dt><dd>{{ lead.timeline }}</dd>
+      <dt>Owner</dt><dd>{{ lead.owner|person }}</dd>
+    </dl>
+    {% if lead.message %}<h3 style="margin-top:12px">Their message</h3><p style="white-space:pre-wrap">{{ lead.message }}</p>{% endif %}
+    {% if lead.notes %}<h3>Notes</h3><p style="white-space:pre-wrap">{{ lead.notes }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

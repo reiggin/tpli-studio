@@ -1,0 +1,16 @@
+{% extends "studio/base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block content %}
+<div class="top"><h1>Tasks</h1><div class="actions"><a class="btn primary" href="{% url 'task_new' %}">New task</a></div></div>
+<div class="filters">
+  <span class="seg"><a class="{% if who == 'me' %}on{% endif %}" href="?who=me&show={{ show }}">Mine</a><a class="{% if who == 'waiting' %}on{% endif %}" href="?who=waiting&show={{ show }}">Waiting on others</a><a class="{% if who == 'all' %}on{% endif %}" href="?who=all&show={{ show }}">Everyone's</a></span>
+  <span class="seg"><a class="{% if show == 'open' %}on{% endif %}" href="?who={{ who }}&show=open">Open</a><a class="{% if show == 'done' %}on{% endif %}" href="?who={{ who }}&show=done">Done</a></span>
+</div>
+<div class="card">
+  <form class="inline-form" method="post" action="{% url 'task_quick_add' %}" style="margin-bottom:10px">{% csrf_token %}
+    {{ quick.title }}{{ quick.due_date }}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm">Add</button>
+    <span class="small muted">Not tied to a project. Use New task to pick one.</span>
+  </form>
+  {% for t in tasks %}{% include "studio/_task_row.html" with show_project=1 %}{% empty %}<div class="empty">No tasks here.</div>{% endfor %}
+</div>
+{% endblock %}

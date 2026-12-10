@@ -1,0 +1,20 @@
+{% extends "studio/base.html" %}
+{% block title %}Tasks · {{ project }}{% endblock %}
+{% block content %}
+{% include "studio/_project_head.html" %}
+<div class="card">
+  <div class="top" style="margin-bottom:8px">
+    <span class="seg"><a class="{% if show == 'open' %}on{% endif %}" href="?show=open">Open</a><a class="{% if show == 'all' %}on{% endif %}" href="?show=all">All</a></span>
+    <a class="btn sm" href="{% url 'task_new' %}?project={{ project.pk }}&next={{ request.get_full_path|urlencode }}">New task with details</a>
+  </div>
+  <form class="inline-form" method="post" action="{% url 'task_quick_add' %}" style="margin-bottom:10px">{% csrf_token %}
+    <input class="input" name="title" placeholder="Quick add: a task for the current stage" required maxlength="200"><input class="input" type="date" name="due_date" style="max-width:160px">
+    <input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm">Add</button>
+  </form>
+  {% regroup tasks by get_stage_display as by_stage %}
+  {% for g in by_stage %}
+    <h3 style="margin-top:14px">{{ g.grouper|default:"No stage" }}</h3>
+    {% for t in g.list %}{% include "studio/_task_row.html" %}{% endfor %}
+  {% empty %}<div class="empty">No tasks{% if show == 'open' %} open{% endif %}.</div>{% endfor %}
+</div>
+{% endblock %}

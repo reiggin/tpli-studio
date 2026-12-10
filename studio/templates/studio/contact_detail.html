@@ -1,0 +1,21 @@
+{% extends "studio/base.html" %}
+{% block title %}{{ contact.name }}{% endblock %}
+{% block content %}
+<div class="top"><div><h1>{{ contact.name }}</h1><div class="muted">{{ contact.get_kind_display }}{% if contact.company %} · {{ contact.company }}{% endif %}</div></div>
+  <div class="actions"><a class="btn" href="{% url 'contact_edit' contact.pk %}">Edit</a></div></div>
+<div class="grid g2">
+  <div class="card"><h2>Contact</h2>
+    <dl class="kv">
+      <dt>Phone</dt><dd>{% if contact.phone %}<a href="tel:{{ contact.phone }}">{{ contact.phone }}</a>{% endif %}</dd>
+      <dt>Email</dt><dd>{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}</dd>
+      <dt>Address</dt><dd>{{ contact.address }}</dd>
+      <dt>Newsletter</dt><dd>{% if contact.newsletter_opt_in %}Signed up{% else %}No{% endif %}</dd>
+    </dl>
+    {% if contact.notes %}<p style="white-space:pre-wrap">{{ contact.notes }}</p>{% endif %}
+  </div>
+  <div class="card"><h2>Projects</h2>
+    {% for p in projects %}<div class="trow"><div class="body"><a class="ttl" href="{% url 'project_detail' p.pk %}">{{ p }}</a><div class="meta">{{ p.get_stage_display }} · {{ p.get_status_display }}</div></div></div>
+    {% empty %}<div class="muted small">Not on any project you can see.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

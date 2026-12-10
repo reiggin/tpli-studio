@@ -1,0 +1,20 @@
+<div class="public">
+  <div class="wordmark" style="color:#2b2621;font-size:1.3rem;margin-bottom:20px">The Plumb Line<small style="color:#8a7a6b">Interiors</small></div>
+  {% if thanks %}
+  <h1>Thank you.</h1>
+  <p>We have your message and will be in touch within one business day to set up a short phone call.</p>
+  {% else %}
+  <h1>Start your project</h1>
+  <p class="muted">Tell us a little about your space. We'll call to set up a free 15-minute phone consultation.</p>
+  <div class="card">
+    <form method="post">{% csrf_token %}
+      {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      {% for f in form %}
+        {% if f.name == 'website' %}<div style="position:absolute;left:-9999px" aria-hidden="true">{{ f.label_tag }}{{ f }}</div>
+        {% else %}<div class="field">{{ f.label_tag }}{{ f }}{{ f.errors }}</div>{% endif %}
+      {% endfor %}
+      <button class="btn primary">Send</button>
+    </form>
+  </div>
+  {% endif %}
+</div>

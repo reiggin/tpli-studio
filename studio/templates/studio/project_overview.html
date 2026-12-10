@@ -1,0 +1,62 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}{{ project }}{% endblock %}
+{% block content %}
+{% include "studio/_project_head.html" %}
+{% if ready %}<div class="callout green">Every task in {{ project.get_stage_display }} is done.
+  <form method="post" action="{% url 'project_stage' project.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="stage" value="{{ project.stage|add:1 }}"><button class="btn sm primary" style="margin-left:8px">Move to the next stage</button></form></div>{% endif %}
+{% if project.stage >= 6 and project.stage <= 8 %}<div class="callout{% if project.revision_rounds_used > project.revision_rounds_allowed %} amber{% endif %}">Design revision rounds: {{ project.revision_rounds_used }} of {{ project.revision_rounds_allowed }} used. Each move from Design into Design review counts one round.</div>{% endif %}
+<div class="grid g-main">
+  <div>
+    <div class="card">
+      <h2>Next steps</h2>
+      {% for t in next_steps %}{% include "studio/_task_row.html" %}{% empty %}<div class="muted small">No open tasks. <a href="{% url 'task_new' %}?project={{ project.pk }}">Add one</a>.</div>{% endfor %}
+    </div>
+    <div class="card">
+      <h2>{{ project.get_stage_display }} checklist</h2>
+      {% for t in stage_tasks %}{% include "studio/_task_row.html" %}{% empty %}<div class="muted small">No tasks for this stage yet.</div>{% endfor %}
+      <form class="inline-form" method="post" action="{% url 'task_quick_add' %}" style="margin-top:10px">{% csrf_token %}
+        <input class="input" name="title" placeholder="Add a task to this stage" required maxlength="200"><input class="input" type="date" name="due_date" style="max-width:160px">
+        <input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm">Add</button>
+      </form>
+    </div>
+    <div class="card" id="notes">
+      <h2>Notes and activity</h2>
+      <form method="post" action="{% url 'project_note' project.pk %}" style="margin-bottom:12px">{% csrf_token %}
+        <div class="inline-form" style="align-items:flex-start"><span style="max-width:140px;flex:none">{{ note_form.kind }}</span>{{ note_form.body }}<button class="btn primary">Save</button></div>
+      </form>
+      <ul class="timeline">
+        {% for n in notes %}
+        <li class="{% if n.kind == 'stage' or n.kind == 'system' %}system{% endif %}"><div class="when">{{ n.created_at|date:"m/d/Y g:i A" }} · {{ n.get_kind_display }}{% if n.author %} · {{ n.author|first_name }}{% endif %}</div><div class="body">{{ n.body }}</div></li>
+        {% empty %}<li class="system"><div class="body muted">Nothing yet.</div></li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>Details</h2>
+      <dl class="kv">
+        <dt>Stage</dt><dd>{{ project.get_stage_display }}{% if project.phase != project.get_stage_display %} <span class="muted small">({{ project.phase }})</span>{% endif %}</dd>
+        <dt>Template</dt><dd>{{ project.template|default:"None" }}</dd>
+        <dt>Started</dt><dd>{{ project.start_date|date:"m/d/Y"|default:"" }}</dd>
+        <dt>Target</dt><dd>{{ project.target_date|date:"m/d/Y"|default:"" }}</dd>
+        <dt>Team</dt><dd>{% for u in project.team.all %}{{ u|first_name }}{% if not forloop.last %}, {% endif %}{% empty %}Just the lead{% endfor %}</dd>
+      </dl>
+      {% if project.description %}<p class="small" style="white-space:pre-wrap">{{ project.description }}</p>{% endif %}
+    </div>
+    <div class="card" id="people">
+      <h2>People</h2>
+      {% if project.client %}<div class="trow"><div class="body"><a class="ttl" href="{% url 'contact_detail' project.client_id %}">{{ project.client.name }}</a><div class="meta">Client{% if project.client.phone %} · <a href="tel:{{ project.client.phone }}">{{ project.client.phone }}</a>{% endif %}{% if project.client.email %} · <a href="mailto:{{ project.client.email }}">{{ project.client.email }}</a>{% endif %}</div></div></div>{% endif %}
+      {% for c in project.contacts.all %}
+      <div class="trow"><div class="body"><a class="ttl" href="{% url 'contact_detail' c.pk %}">{{ c }}</a><div class="meta">{{ c.get_kind_display }}{% if c.phone %} · <a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}</div></div>
+        <form method="post" action="{% url 'project_contact_remove' project.pk c.pk %}">{% csrf_token %}<button class="link-btn" title="Remove from project">Remove</button></form></div>
+      {% endfor %}
+      <form class="inline-form" method="post" action="{% url 'project_contact_add' project.pk %}" style="margin-top:8px">{% csrf_token %}
+        <select class="input" name="contact" required><option value="">Add a contractor, vendor or trade...</option>
+          {% for c in all_contacts %}<option value="{{ c.pk }}">{{ c }} ({{ c.get_kind_display }})</option>{% endfor %}</select>
+        <button class="btn sm">Add</button>
+      </form>
+      <a class="small" href="{% url 'contact_new' %}?project={{ project.pk }}&kind=contractor">New contact</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

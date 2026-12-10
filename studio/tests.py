@@ -1,0 +1,418 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from . import logic
+from .models import (Contact, FeeKind, FeeLine, FirmSettings, Lead, Milestone, Note, PersonRate, Profile, Project,
+                     ProjectTemplate, Service, Stage, Task, TimeEntry)
+
+User = get_user_model()
+
+
+class Base(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_defaults", stdout=open("/dev/null", "w"))
+        cls.amy = User.objects.create_user("amy", "amy@example.com", "pw-long-enough-1", first_name="Amy")
+        cls.amy.profile.role = Profile.Role.OWNER
+        cls.amy.profile.save()
+        cls.adm = User.objects.create_user("kim", "kim@example.com", "pw-long-enough-2", first_name="Kim")
+        cls.adm.profile.role = Profile.Role.ADMIN
+        cls.adm.profile.save()
+        cls.des = User.objects.create_user("dee", "dee@example.com", "pw-long-enough-3", first_name="Dee")
+        cls.design = Service.objects.get(name="Design")
+        cls.design.default_rate = Decimal("150.00")
+        cls.design.save()
+        cls.oversight = Service.objects.get(name="Project oversight")
+        cls.oversight.default_rate = Decimal("100.00")
+        cls.oversight.save()
+        cls.tpl = ProjectTemplate.objects.get(name="Design + project oversight")
+
+    def setUp(self):
+        cache.clear()
+
+    def make_project(self, **kw):
+        client = Contact.objects.create(name="Pat Client", kind=Contact.Kind.CLIENT)
+        defaults = dict(name="Kitchen refresh", client=client, template=self.tpl, stage=Stage.CONSULT,
+                        lead_designer=self.amy)
+        defaults.update(kw)
+        p = Project.objects.create(**defaults)
+        p.team.add(self.amy)
+        logic.apply_template(p, by=self.amy)
+        return p
+
+
+class TemplateAndStageTests(Base):
+    def test_template_sets_fee_lines_and_first_stage_tasks(self):
+        p = self.make_project()
+        self.assertEqual(p.fee_lines.count(), 3)
+        consult = p.fee_lines.get(kind=FeeKind.FIXED)
+        self.assertEqual(consult.amount, Decimal("249.00"))
+        self.assertEqual(p.tasks.filter(stage=Stage.CONSULT).count(), 2)
+        self.assertEqual(p.tasks.exclude(stage=Stage.CONSULT).count(), 0)
+        self.assertEqual(p.revision_rounds_allowed, 2)
+
+    def test_admin_tasks_go_to_the_admin(self):
+        p = self.make_project()
+        t = p.tasks.get(title__startswith="Confirm the consult")
+        self.assertEqual(t.owner, self.adm)
+        self.assertEqual(p.tasks.get(title__startswith="Prepare").owner, self.amy)
+
+    def test_moving_stage_adds_that_stages_tasks_once(self):
+        p = self.make_project()
+        logic.move_stage(p, Stage.PROPOSAL, by=self.amy)
+        self.assertEqual(p.tasks.filter(stage=Stage.PROPOSAL).count(), 3)
+        logic.move_stage(p, Stage.CONSULT, by=self.amy)
+        logic.move_stage(p, Stage.PROPOSAL, by=self.amy)
+        self.assertEqual(p.tasks.filter(stage=Stage.PROPOSAL).count(), 3)
+        self.assertTrue(Note.objects.filter(project=p, kind=Note.Kind.STAGE).exists())
+        self.assertEqual(p.stage_logs.filter(left_at__isnull=True).count(), 1)
+
+    def test_review_counts_revision_rounds(self):
+        p = self.make_project(stage=Stage.DESIGN)
+        logic.move_stage(p, Stage.REVIEW)
+        logic.move_stage(p, Stage.DESIGN)
+        logic.move_stage(p, Stage.REVIEW)
+        p.refresh_from_db()
+        self.assertEqual(p.revision_rounds_used, 2)
+
+    def test_stage_move_past_open_tasks_asks_first(self):
+        p = self.make_project()
+        self.client.force_login(self.amy)
+        r = self.client.post(reverse("project_stage", args=[p.pk]), {"stage": Stage.DESIGN})
+        self.assertContains(r, "These earlier tasks are still open")
+        p.refresh_from_db()
+        self.assertEqual(p.stage, Stage.CONSULT)
+        self.client.post(reverse("project_stage", args=[p.pk]), {"stage": Stage.DESIGN, "confirm": "1"})
+        p.refresh_from_db()
+        self.assertEqual(p.stage, Stage.DESIGN)
+
+    def test_ready_to_advance_when_stage_tasks_done(self):
+        p = self.make_project()
+        self.assertFalse(logic.ready_to_advance(p))
+        for t in p.tasks.filter(stage=p.stage):
+            logic.complete_task(t)
+        self.assertTrue(logic.ready_to_advance(p))
+
+    def test_weekly_site_check_repeats(self):
+        p = self.make_project(stage=Stage.PROCUREMENT)
+        logic.move_stage(p, Stage.IMPLEMENTATION)
+        t = p.tasks.get(title="Weekly site check")
+        self.assertEqual(t.repeat, "weekly")
+        nxt = logic.complete_task(t)
+        self.assertEqual(nxt.due_date, t.due_date + timedelta(days=7))
+        self.assertEqual(nxt.repeat, "weekly")
+
+    def test_seed_is_safe_to_rerun_and_keeps_edits(self):
+        self.tpl.revision_rounds = 5
+        self.tpl.save()
+        call_command("seed_defaults", stdout=open("/dev/null", "w"))
+        self.tpl.refresh_from_db()
+        self.assertEqual(self.tpl.revision_rounds, 5)
+        self.assertEqual(ProjectTemplate.objects.count(), 3)
+
+
+class TimeTests(Base):
+    def test_rounding_up(self):
+        self.assertEqual(logic.round_minutes(1, 15), 15)
+        self.assertEqual(logic.round_minutes(15, 15), 15)
+        self.assertEqual(logic.round_minutes(16, 15), 30)
+        self.assertEqual(logic.round_minutes(0, 15), 0)
+        self.assertEqual(logic.round_minutes(7, 1), 7)
+
+    def test_timer_snapshots_rate_and_rounds(self):
+        p = self.make_project()
+        entry, _ = logic.start_timer(self.amy, p)
+        self.assertEqual(entry.fee_line.service, self.design)
+        self.assertEqual(entry.rate, Decimal("150.00"))
+        self.assertTrue(entry.billable)
+        entry.started_at = timezone.now() - timedelta(minutes=52)
+        entry.save()
+        logic.stop_timer(entry)
+        entry.refresh_from_db()
+        self.assertEqual(entry.minutes, 60)
+        self.assertFalse(entry.running)
+        self.assertEqual(entry.amount, Decimal("150.00"))
+
+    def test_one_timer_per_person(self):
+        p1 = self.make_project()
+        p2 = self.make_project(name="Primary suite")
+        e1, _ = logic.start_timer(self.amy, p1)
+        e2, stopped = logic.start_timer(self.amy, p2)
+        self.assertEqual(stopped.pk, e1.pk)
+        self.assertEqual(TimeEntry.objects.filter(user=self.amy, running=True).count(), 1)
+
+    def test_person_rate_and_project_rate(self):
+        p = self.make_project()
+        line = p.fee_lines.get(service=self.design)
+        PersonRate.objects.create(user=self.des, service=self.design, rate=Decimal("95.00"))
+        self.assertEqual(line.rate_for(self.des), Decimal("95.00"))
+        self.assertEqual(line.rate_for(self.amy), Decimal("150.00"))
+        line.rate = Decimal("175.00")
+        line.save()
+        self.assertEqual(line.rate_for(self.des), Decimal("175.00"))
+
+    def test_rate_change_does_not_rewrite_logged_time(self):
+        p = self.make_project()
+        self.client.force_login(self.amy)
+        line = p.fee_lines.get(service=self.design)
+        r = self.client.post(reverse("time_new"), {"project": p.pk, "fee_line": line.pk, "date": "2026-12-01",
+                                                   "duration": "1:10", "note": "Space plan", "billable": "on"})
+        self.assertEqual(r.status_code, 302)
+        e = TimeEntry.objects.get()
+        self.assertEqual(e.minutes, 75)
+        self.design.default_rate = Decimal("200.00")
+        self.design.save()
+        e.refresh_from_db()
+        self.assertEqual(e.rate, Decimal("150.00"))
+        # Editing only the note keeps the old rate too.
+        self.client.post(reverse("time_edit", args=[e.pk]), {"project": p.pk, "fee_line": line.pk, "date": "2026-12-01",
+                                                            "duration": "1:15", "note": "Space plan v2", "billable": "on"})
+        e.refresh_from_db()
+        self.assertEqual(e.rate, Decimal("150.00"))
+        self.assertEqual(e.note, "Space plan v2")
+
+    def test_duration_formats(self):
+        from .forms import TimeEntryForm
+        p = self.make_project()
+        for raw, mins in [("1:30", 90), ("1.5", 90), ("90m", 90), ("2h", 120)]:
+            f = TimeEntryForm({"project": p.pk, "date": "2026-12-01", "duration": raw}, projects=Project.objects.all())
+            self.assertTrue(f.is_valid(), f.errors)
+            self.assertEqual(f.cleaned_data["duration"], mins)
+        f = TimeEntryForm({"project": p.pk, "date": "2026-12-01", "duration": "lots"}, projects=Project.objects.all())
+        self.assertFalse(f.is_valid())
+
+    def test_budget_levels(self):
+        p = self.make_project()
+        line = p.fee_lines.get(service=self.design)
+        line.kind = FeeKind.HOURLY_CAP
+        line.estimate_hours = Decimal("10")
+        line.save()
+        TimeEntry.objects.create(user=self.amy, project=p, fee_line=line, minutes=8 * 60, rate=150)
+        u = logic.line_usage(line)
+        self.assertEqual(u["percent"], 80)
+        self.assertEqual(u["level"], "amber")
+        TimeEntry.objects.create(user=self.amy, project=p, fee_line=line, minutes=60, rate=150)
+        self.assertEqual(logic.line_usage(line)["level"], "red")
+        self.assertEqual(logic.project_health(p)[0], "red")
+
+    def test_fixed_fee_effective_rate(self):
+        p = self.make_project()
+        consult = p.fee_lines.get(kind=FeeKind.FIXED)
+        TimeEntry.objects.create(user=self.amy, project=p, fee_line=consult, minutes=120, rate=0, billable=False)
+        self.assertEqual(logic.line_usage(consult)["effective_rate"], Decimal("124.50"))
+
+
+class BillingTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.p = self.make_project()
+        self.line = self.p.fee_lines.get(service=self.design)
+        self.e1 = TimeEntry.objects.create(user=self.amy, project=self.p, fee_line=self.line, minutes=90, rate=150, note="A")
+        self.e2 = TimeEntry.objects.create(user=self.amy, project=self.p, fee_line=self.line, minutes=30, rate=150, note="B")
+        self.nb = TimeEntry.objects.create(user=self.adm, project=self.p, fee_line=self.line, minutes=30, rate=0, billable=False)
+
+    def test_review_approve_and_mark_billed(self):
+        self.client.force_login(self.amy)
+        r = self.client.get(reverse("billing"))
+        self.assertContains(r, "$300.00")
+        self.client.post(reverse("billing_approve"), {"ids": [self.e1.pk, self.e2.pk]})
+        self.e1.refresh_from_db()
+        self.assertEqual(self.e1.status, "approved")
+        r = self.client.post(reverse("billing_mark_billed"), {"ids": [self.e1.pk, self.e2.pk]})
+        self.e1.refresh_from_db()
+        self.assertEqual(self.e1.status, "approved")  # no invoice number, nothing happens
+        self.client.post(reverse("billing_mark_billed"), {"ids": [self.e1.pk], "invoice_ref": "1042"})
+        self.e1.refresh_from_db()
+        self.assertEqual((self.e1.status, self.e1.invoice_ref), ("billed", "1042"))
+        r = self.client.post(reverse("time_edit", args=[self.e1.pk]), {"project": self.p.pk, "date": "2026-12-01", "duration": "5:00"})
+        self.e1.refresh_from_db()
+        self.assertEqual(self.e1.minutes, 90)  # locked
+
+    def test_summary_page(self):
+        self.client.force_login(self.amy)
+        r = self.client.get(reverse("billing_summary"), {"project": self.p.pk, "status": "unbilled"})
+        self.assertContains(r, "Total: $300.00")
+
+    def test_designer_cannot_see_billing_or_fees(self):
+        self.p.team.add(self.des)
+        self.client.force_login(self.des)
+        self.assertEqual(self.client.get(reverse("billing")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("project_fees", args=[self.p.pk])).status_code, 403)
+        r = self.client.get(reverse("project_time", args=[self.p.pk]))
+        self.assertNotContains(r, "$150.00")
+
+
+class AccessTests(Base):
+    def test_designer_sees_only_their_projects(self):
+        mine = self.make_project(name="Dee's den", lead_designer=self.des)
+        other = self.make_project(name="Amy only")
+        self.client.force_login(self.des)
+        self.assertEqual(self.client.get(reverse("project_detail", args=[mine.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("project_detail", args=[other.pk])).status_code, 404)
+        r = self.client.get(reverse("projects"))
+        self.assertContains(r, "Dee&#x27;s den")
+        self.assertNotContains(r, "Amy only")
+
+    def test_login_required_and_public_pages(self):
+        self.assertEqual(self.client.get(reverse("today")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("intake")).status_code, 200)
+
+    def test_login_lockout(self):
+        for _ in range(5):
+            self.client.post(reverse("login"), {"username": "amy", "password": "wrong"})
+        r = self.client.post(reverse("login"), {"username": "amy", "password": "pw-long-enough-1"})
+        self.assertContains(r, "Too many failed tries")
+
+
+class TodayTests(Base):
+    def test_today_sections(self):
+        p = self.make_project()
+        today = timezone.localdate()
+        Task.objects.create(project=p, title="Late one", owner=self.amy, due_date=today - timedelta(days=2))
+        Task.objects.create(project=p, title="Due now", owner=self.amy, due_date=today)
+        Task.objects.create(project=p, title="Tile approval", owner=self.amy, waiting_on="client", follow_up_date=today)
+        stale = self.make_project(name="Quiet one")
+        Project.objects.filter(pk=stale.pk).update(last_activity_at=timezone.now() - timedelta(days=10))
+        Milestone.objects.create(project=p, name="Design presentation", date=today + timedelta(days=2))
+        self.client.force_login(self.amy)
+        r = self.client.get(reverse("today"))
+        for text in ["Late one", "Due now", "Tile approval", "Quiet one", "Design presentation"]:
+            self.assertContains(r, text)
+        ctx = logic.today_for(self.amy, Project.objects.all())
+        self.assertEqual([t.title for t in ctx["overdue"]][:1], ["Late one"])
+        self.assertNotIn("Tile approval", [t.title for t in ctx["due_today"]])
+
+    def test_task_toggle_with_htmx(self):
+        p = self.make_project()
+        t = p.tasks.first()
+        self.client.force_login(self.amy)
+        r = self.client.post(reverse("task_toggle", args=[t.pk]), HTTP_HX_REQUEST="true")
+        self.assertContains(r, "trow done")
+        t.refresh_from_db()
+        self.assertTrue(t.is_done)
+
+    def test_snooze_moves_follow_up_for_waiting_tasks(self):
+        p = self.make_project()
+        t = Task.objects.create(project=p, title="Quote", owner=self.amy, waiting_on="vendor",
+                                follow_up_date=timezone.localdate())
+        self.client.force_login(self.amy)
+        self.client.post(reverse("task_snooze", args=[t.pk]), {"days": 3})
+        t.refresh_from_db()
+        self.assertEqual(t.follow_up_date, timezone.localdate() + timedelta(days=3))
+
+    def test_all_pages_render(self):
+        p = self.make_project()
+        Milestone.objects.create(project=p, name="Install", date=timezone.localdate())
+        logic.start_timer(self.amy, p)
+        lead = Lead.objects.create(name="Jo Lead", email="jo@example.com")
+        self.client.force_login(self.amy)
+        urls = [reverse(n) for n in ["today", "projects", "project_new", "tasks", "task_new", "timesheet", "time_new",
+                                    "billing", "leads", "lead_new", "contacts", "contact_new", "settings", "changelog"]]
+        urls += [reverse(n, args=[p.pk]) for n in ["project_detail", "project_edit", "project_tasks", "project_schedule",
+                                                    "project_time", "project_fees", "fee_line_new"]]
+        urls += [reverse("projects") + "?view=list", reverse("lead_detail", args=[lead.pk]),
+                 reverse("lead_convert", args=[lead.pk]), reverse("project_gantt_json", args=[p.pk]),
+                 reverse("time_choices") + f"?project={p.pk}", "/admin/"]
+        self.amy.is_staff = self.amy.is_superuser = True
+        self.amy.save()
+        for u in urls:
+            self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class ProjectFormTests(Base):
+    def test_create_project_with_new_client(self):
+        self.client.force_login(self.amy)
+        r = self.client.post(reverse("project_new"), {
+            "name": "Guest bath", "template": self.tpl.pk, "stage": Stage.CONSULT, "priority": 2,
+            "lead_designer": self.amy.pk, "new_client_name": "Sam New", "new_client_email": "sam@example.com"})
+        self.assertEqual(r.status_code, 302)
+        p = Project.objects.get(name="Guest bath")
+        self.assertEqual(p.client.name, "Sam New")
+        self.assertEqual(p.fee_lines.count(), 3)
+        self.assertTrue(p.tasks.exists())
+
+    def test_edit_stage_runs_stage_logic(self):
+        p = self.make_project()
+        self.client.force_login(self.amy)
+        self.client.post(reverse("project_edit", args=[p.pk]), {
+            "name": p.name, "client": p.client_id, "stage": Stage.PROPOSAL, "status": "active", "priority": 2,
+            "lead_designer": self.amy.pk, "revision_rounds_allowed": 2, "revision_rounds_used": 0})
+        p.refresh_from_db()
+        self.assertEqual(p.stage, Stage.PROPOSAL)
+        self.assertTrue(p.tasks.filter(stage=Stage.PROPOSAL).exists())
+
+    def test_gantt_drag_saves(self):
+        p = self.make_project()
+        m = Milestone.objects.create(project=p, name="Install", date="2026-12-10")
+        self.client.force_login(self.amy)
+        r = self.client.post(reverse("gantt_move", args=[p.pk]),
+                             data=f'{{"id": "milestone-{m.pk}", "start": "2026-12-15", "end": "2026-12-15"}}',
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        m.refresh_from_db()
+        self.assertEqual(str(m.date), "2026-12-15")
+
+
+class LeadTests(Base):
+    def test_public_intake_creates_lead(self):
+        r = self.client.post(reverse("intake"), {"name": "Jo Web", "email": "jo@example.com", "project_type": "Living room"})
+        self.assertRedirects(r, reverse("intake_thanks"))
+        lead = Lead.objects.get()
+        self.assertEqual((lead.source, lead.status), ("website", "new"))
+
+    def test_intake_honeypot(self):
+        self.client.post(reverse("intake"), {"name": "Bot", "email": "b@example.com", "website": "spam"})
+        self.assertFalse(Lead.objects.exists())
+
+    def test_intake_rate_limit(self):
+        for i in range(5):
+            self.client.post(reverse("intake"), {"name": f"P{i}", "email": f"p{i}@example.com"})
+        r = self.client.post(reverse("intake"), {"name": "P9", "email": "p9@example.com"})
+        self.assertEqual(r.status_code, 429)
+
+    def test_convert_lead(self):
+        lead = Lead.objects.create(name="Jo Lead", email="jo@example.com", project_type="Kitchen")
+        Note.objects.create(lead=lead, body="Called, booked consult")
+        self.client.force_login(self.amy)
+        r = self.client.post(reverse("lead_convert", args=[lead.pk]), {
+            "project_name": "Lead kitchen", "template": self.tpl.pk, "lead_designer": self.amy.pk, "stage": Stage.CONSULT})
+        lead.refresh_from_db()
+        self.assertEqual(lead.status, "converted")
+        p = lead.project
+        self.assertRedirects(r, reverse("project_detail", args=[p.pk]))
+        self.assertEqual(p.client.email, "jo@example.com")
+        self.assertTrue(p.notes.filter(body="Called, booked consult").exists())
+        self.assertEqual(p.fee_lines.count(), 3)
+
+
+class CalendarFeedTests(Base):
+    def test_feed(self):
+        p = self.make_project()
+        token = self.amy.profile.calendar_token
+        r = self.client.get(reverse("calendar_feed", args=[token]))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("BEGIN:VCALENDAR", r.content.decode())
+        self.assertIn("Prepare for the consult", r.content.decode())
+        self.assertEqual(self.client.get(reverse("calendar_feed", args=["x" * 30])).status_code, 404)
+        del p
+
+
+class SettingsTests(Base):
+    def test_firm_settings_singleton(self):
+        self.assertEqual(FirmSettings.get().pk, FirmSettings.get().pk)
+        self.assertEqual(FirmSettings.get().rounding_minutes, 15)
+
+    def test_fee_line_validation(self):
+        from .forms import FeeLineForm
+        f = FeeLineForm({"kind": "hourly_cap", "service": self.design.pk, "label": "Capped"})
+        self.assertFalse(f.is_valid())
+        f = FeeLineForm({"kind": "fixed", "service": self.design.pk, "label": "Design fee"})
+        self.assertFalse(f.is_valid())
+        self.assertTrue(FeeLine)

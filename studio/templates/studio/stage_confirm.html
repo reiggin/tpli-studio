@@ -1,0 +1,12 @@
+{% extends "studio/base.html" %}
+{% block title %}Move stage{% endblock %}
+{% block content %}
+<div class="card" style="max-width:680px">
+  <h1 style="margin-bottom:8px">Move {{ project }} to {{ new_label }}?</h1>
+  <p>These earlier tasks are still open. You can move on anyway. They stay on the list.</p>
+  <ul>{% for t in blockers %}<li><b>{{ t.title }}</b> <span class="muted small">({{ t.get_stage_display }}{% if t.due_date %}, due {{ t.due_date|date:"m/d" }}{% endif %})</span></li>{% endfor %}</ul>
+  {% if new_stage == 6 %}<div class="caution-banner">Design normally starts only after the client agreement is signed.</div>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="stage" value="{{ new_stage }}"><input type="hidden" name="confirm" value="1">
+    <button class="btn primary">Move anyway</button> <a class="btn" href="{% url 'project_detail' project.pk %}">Cancel</a></form>
+</div>
+{% endblock %}

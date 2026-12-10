@@ -1,0 +1,37 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}Fees · {{ project }}{% endblock %}
+{% block content %}
+{% include "studio/_project_head.html" %}
+<div class="top"><p class="muted small" style="margin:0">How this project is priced. Mix fixed and hourly lines as needed. Changing a rate here never changes time already logged.</p>
+  <div class="actions"><a class="btn sm" href="{% url 'billing_summary' %}?project={{ project.pk }}">Invoice summary</a><a class="btn primary sm" href="{% url 'fee_line_new' project.pk %}">Add fee line</a></div></div>
+{% for u in usage %}{% with l=u.line %}
+<div class="card">
+  <div class="top" style="margin-bottom:4px">
+    <h2 style="margin:0">{{ l.label }} <span class="pill">{{ l.get_kind_display }}</span> <span class="muted small" style="font-weight:400">{{ l.service }}</span></h2>
+    <a class="btn sm" href="{% url 'fee_line_edit' project.pk l.pk %}">Edit</a>
+  </div>
+  <div class="grid g4">
+    {% if l.is_hourly %}
+      <div class="stat"><div class="l">Rate</div><div class="n" style="font-size:1.2rem">{% if l.rate is not None %}{{ l.rate|usd }}{% else %}Rate card{% endif %}</div><div class="s">{% if l.rate is None %}{{ l.service.default_rate|usd }} default, or the person's own rate{% else %}set for this project{% endif %}</div></div>
+      <div class="stat"><div class="l">Hours</div><div class="n" style="font-size:1.2rem">{{ u.hours|hrs }}{% if u.estimate %} / {{ u.estimate|hrs }}{% endif %}</div>{% if u.estimate %}<span class="meter wide {{ u.level }}"><i style="width:{{ u.bar }}%"></i></span>{% endif %}</div>
+      <div class="stat"><div class="l">Not yet billed</div><div class="n" style="font-size:1.2rem">{{ u.unbilled|usd }}</div></div>
+      <div class="stat"><div class="l">Billed</div><div class="n" style="font-size:1.2rem">{{ u.billed|usd }}</div></div>
+    {% else %}
+      <div class="stat"><div class="l">Fee</div><div class="n" style="font-size:1.2rem">{{ l.amount|usd }}</div><div class="s">{% if l.paid %}Paid{% else %}Not marked paid{% endif %}</div></div>
+      <div class="stat"><div class="l">Hours spent</div><div class="n" style="font-size:1.2rem">{{ u.hours|hrs }}</div></div>
+      <div class="stat"><div class="l">Effective rate</div><div class="n" style="font-size:1.2rem">{% if u.effective_rate %}{{ u.effective_rate|usd }}/hr{% else %}<span class="muted">No time yet</span>{% endif %}</div><div class="s">Fee divided by hours spent</div></div>
+    {% endif %}
+  </div>
+  {% if l.kind == 'installment' %}
+  <h3 style="margin-top:12px">Installments</h3>
+  <table><tbody>
+    {% for i in l.installments.all %}<tr><td>{{ i.label }}</td><td class="num">{{ i.amount|usd }}</td><td>{{ i.due_date|date:"m/d/Y"|default:"" }}</td>
+      <td><form method="post" action="{% url 'installment_toggle' project.pk i.pk %}">{% csrf_token %}<button class="link-btn">{% if i.invoiced %}&#10003; Invoiced{% else %}Mark invoiced{% endif %}</button></form></td></tr>
+    {% empty %}<tr><td class="muted small">No installments yet.</td></tr>{% endfor %}
+  </tbody></table>
+  <form class="inline-form" method="post" action="{% url 'installment_add' project.pk l.pk %}" style="margin-top:8px">{% csrf_token %}
+    {{ inst_form.label }}{{ inst_form.amount }}{{ inst_form.due_date }}<button class="btn sm">Add installment</button></form>
+  {% endif %}
+</div>
+{% endwith %}{% empty %}<div class="card empty">No fee lines yet.</div>{% endfor %}
+{% endblock %}

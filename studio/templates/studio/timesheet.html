@@ -1,0 +1,35 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}Time{% endblock %}
+{% block content %}
+<div class="top">
+  <div><h1>Time{% if person != user %}: {{ person|person }}{% endif %}</h1><div class="muted">Week of {{ start|date:"F j, Y" }}</div></div>
+  <div class="actions">
+    {% if people %}<form method="get" class="inline-form"><input type="hidden" name="week" value="{{ start|date:'Y-m-d' }}">
+      <select class="input" name="user" onchange="this.form.submit()">{% for p in people %}<option value="{{ p.pk }}" {% if p == person %}selected{% endif %}>{{ p|person }}</option>{% endfor %}</select></form>{% endif %}
+    <a class="btn" href="?week={{ prev|date:'Y-m-d' }}{% if person != user %}&user={{ person.pk }}{% endif %}">&larr; Previous</a>
+    <a class="btn" href="?{% if person != user %}user={{ person.pk }}{% endif %}">This week</a>
+    <a class="btn" href="?week={{ next|date:'Y-m-d' }}{% if person != user %}&user={{ person.pk }}{% endif %}">Next &rarr;</a>
+    <a class="btn primary" href="{% url 'time_new' %}">Log time</a>
+  </div>
+</div>
+<div class="grid g3" style="margin-bottom:14px">
+  <div class="card stat"><div class="l">This week</div><div class="n">{{ total|hm }}</div></div>
+  <div class="card stat"><div class="l">Billable</div><div class="n">{{ billable|hm }}</div></div>
+  <div class="card stat"><div class="l">Non-billable</div><div class="n">{{ nonbillable|hm }}</div></div>
+</div>
+<div class="card">
+  {% for d in days %}
+  <div class="day">
+    <h3><span>{{ d.date|date:"l m/d" }}</span><span>{{ d.minutes|hm }} <a class="small" style="font-weight:400" href="{% url 'time_new' %}?date={{ d.date|date:'Y-m-d' }}">+ add</a></span></h3>
+    {% for e in d.entries %}
+    <div class="trow">
+      <div class="body"><a class="ttl" href="{% url 'project_detail' e.project_id %}">{{ e.project }}</a>
+        <div class="meta">{% if e.fee_line %}{{ e.fee_line.label }}{% endif %}{% if e.note %} · {{ e.note }}{% endif %}{% if not e.billable %} · <span class="pill">non-billable</span>{% endif %}{% if e.status == 'billed' %} · <span class="pill green">billed</span>{% elif e.status == 'approved' %} · <span class="pill brand">approved</span>{% endif %}</div></div>
+      <div class="nowrap" style="font-variant-numeric:tabular-nums;font-weight:600">{% if e.running %}<span class="pill amber">running</span>{% else %}{{ e.minutes|hm }}{% endif %}</div>
+      {% if not e.locked and not e.running %}<a class="small" href="{% url 'time_edit' e.pk %}?next={{ request.get_full_path|urlencode }}">Edit</a>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

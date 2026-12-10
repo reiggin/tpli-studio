@@ -1,0 +1,23 @@
+{% load studio_tags %}<div class="trow{% if t.is_done %} done{% endif %}" id="task-{{ t.pk }}">
+  <form hx-post="{% url 'task_toggle' t.pk %}" hx-target="#task-{{ t.pk }}" hx-swap="outerHTML" method="post" action="{% url 'task_toggle' t.pk %}">{% csrf_token %}
+    <input type="hidden" name="show_project" value="{% if show_project %}1{% endif %}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button class="tick" title="{% if t.is_done %}Mark not done{% else %}Mark done{% endif %}" aria-label="{% if t.is_done %}Mark not done{% else %}Mark done{% endif %}: {{ t.title }}"></button>
+  </form>
+  <div class="body">
+    <a class="ttl" href="{% url 'task_edit' t.pk %}?next={{ request.get_full_path|urlencode }}">{% if t.priority == 1 and not t.is_done %}<span class="prio-1" title="High priority">!</span> {% endif %}{{ t.title }}</a>
+    <div class="meta">
+      {% if show_project and t.project %}<a href="{% url 'project_detail' t.project_id %}">{{ t.project }}</a> · {% endif %}
+      {% if t.due_date %}<span class="{% if t.is_done %}{% elif t.due_date < today %}overdue{% elif t.due_date == today %}today{% endif %}">Due {{ t.due_date|date:"D m/d" }}</span>{% else %}No due date{% endif %}
+      {% if t.owner %} · {{ t.owner|first_name }}{% endif %}
+      {% if t.waiting_on %} · <span class="pill amber">Waiting on {{ t.get_waiting_on_display|lower }}{% if t.follow_up_date %}, check {{ t.follow_up_date|date:"m/d" }}{% endif %}</span>{% endif %}
+      {% if t.repeat %} · <span title="{{ t.get_repeat_display }}">repeats</span>{% endif %}
+      {% if t.is_done and t.completed_at %} · done {{ t.completed_at|date:"m/d" }}{% endif %}
+    </div>
+  </div>
+  {% if not t.is_done %}
+  <div class="acts">
+    {% if t.project_id %}<form method="post" action="{% url 'timer_start' %}">{% csrf_token %}<input type="hidden" name="project" value="{{ t.project_id }}"><input type="hidden" name="task" value="{{ t.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm" title="Start a timer on this task">&#9654; Timer</button></form>{% endif %}
+    <form method="post" action="{% url 'task_snooze' t.pk %}">{% csrf_token %}<input type="hidden" name="days" value="2"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm" title="Push 2 days">+2d</button></form>
+  </div>
+  {% endif %}
+</div>

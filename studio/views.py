@@ -908,3 +908,132 @@ def changelog(request):
     return render(request, "studio/changelog.html", {"text": text})
 
 
+
+# ---------------------------------------------------------------- contacts import
+
+
+def owner_or_admin(request):
+    if not sees_everything(request.user):
+        raise PermissionDenied
+
+
+@login_required
+def contacts_import(request):
+    """Step 1: pick a CSV file."""
+    from . import importer
+    owner_or_admin(request)
+    error = ""
+    if request.method == "POST":
+        f = request.FILES.get("file")
+        if not f:
+            error = "Choose a CSV file first."
+        elif not f.name.lower().endswith((".csv", ".txt")):
+            error = "That is not a CSV file. In Excel or Google Sheets, use File, then Download or Save as, then CSV."
+        else:
+            try:
+                headers, rows = importer.read_csv(f.read(importer.MAX_BYTES + 1))
+            except ValueError as e:
+                error = str(e)
+            else:
+                request.session["contact_import"] = {"file": f.name[:120], "headers": headers, "rows": rows}
+                return redirect("contacts_import_map")
+    return render(request, "studio/contacts_import.html", {"step": 1, "error": error})
+
+
+@login_required
+def contacts_import_map(request):
+    """Step 2: match each column to a portal field, check the preview, then import."""
+    from . import importer
+    owner_or_admin(request)
+    data = request.session.get("contact_import")
+    if not data:
+        return redirect("contacts_import")
+    headers, rows = data["headers"], data["rows"]
+    errors = []
+    if request.method == "POST":
+        picks = [request.POST.get(f"col{i}", "") for i in range(len(headers))]
+        picks = [p if p in importer.FIELD_KEYS else "" for p in picks]
+        default_kind = request.POST.get("default_kind") if request.POST.get("default_kind") in Contact.Kind.values else "client"
+        duplicates = "fill" if request.POST.get("duplicates") == "fill" else "skip"
+        used = [p for p in picks if p and p != "notes"]
+        dupes = sorted({p for p in used if used.count(p) > 1})
+        if dupes:
+            labels = dict(importer.FIELDS)
+            errors.append("Each field can be picked once. Picked more than once: " + ", ".join(labels[d] for d in dupes) + ".")
+        if not {"name", "first_name", "last_name", "company", "email"} & set(picks):
+            errors.append("Pick at least one column for the name (or first and last name), company or email.")
+        if not errors and not request.POST.get("preview"):
+            mapping = {i: p for i, p in enumerate(picks) if p}
+            result = importer.run_import(headers, rows, mapping, default_kind, duplicates)
+            del request.session["contact_import"]
+            return render(request, "studio/contacts_import.html", {"step": 3, "result": result, "file": data["file"],
+                                                                  "total": len(rows)})
+        guesses = picks
+    else:
+        guesses = [importer.guess_field(h) for h in headers]
+        # A column named just "Name" next to First/Last is usually a duplicate; prefer the split columns.
+        seen = set()
+        for i, g in enumerate(guesses):
+            if g and g != "notes" and g in seen:
+                guesses[i] = ""
+            seen.add(g)
+    columns = []
+    for i, h in enumerate(headers):
+        samples = [r[i] for r in rows[:3] if r[i].strip()]
+        columns.append({"i": i, "header": h, "guess": guesses[i], "samples": samples})
+    preview = []
+    if not errors:
+        mapping = {i: g for i, g in enumerate(guesses) if g}
+        for r in rows[:5]:
+            preview.append(importer.build_contact(r, mapping, "client")[0])
+    return render(request, "studio/contacts_import.html", {
+        "step": 2, "file": data["file"], "total": len(rows), "columns": columns, "fields": importer.FIELDS,
+        "errors": errors, "preview": preview, "kinds": Contact.Kind.choices,
+        "default_kind": request.POST.get("default_kind", "client"), "duplicates": request.POST.get("duplicates", "skip")})
+
+
+@login_required
+@require_POST
+def contacts_import_cancel(request):
+    request.session.pop("contact_import", None)
+    return redirect("contacts")
+
+# ---------------------------------------------------------------- calendar
+
+
+def _parse_month(value, fallback):
+    try:
+        y, m = value.split("-")[:2]
+        return date(int(y), int(m), 1)
+    except (ValueError, AttributeError):
+        return fallback
+
+
+@login_required
+def calendar_mini(request):
+    """The sidebar month, swapped in place when someone pages to another month."""
+    from .calendar_data import month_grid
+    today_ = timezone.localdate()
+    first = _parse_month(request.GET.get("month"), today_.replace(day=1))
+    cal = month_grid(first.year, first.month, visible_projects(request.user), today_)
+    return render(request, "studio/_minical.html", {"cal": cal, "today": today_})
+
+
+@login_required
+def calendar_day(request, day=None):
+    from .calendar_data import KINDS, events_between
+    today_ = timezone.localdate()
+    try:
+        d = date.fromisoformat(day) if day else today_
+    except ValueError:
+        raise Http404
+    vis = visible_projects(request.user)
+    events = events_between(vis, d, d + timedelta(days=14))
+    tasks_due = (Task.objects.filter(due_date=d, status=Task.Status.OPEN)
+                 .filter(Q(project__in=vis) | Q(project__isnull=True, owner=request.user))
+                 .select_related("project", "owner").order_by("priority"))
+    ahead = [(x, events[x]) for x in sorted(events) if x > d]
+    return render(request, "studio/calendar_day.html", {
+        "day": d, "today": today_, "events": events.get(d, []), "tasks_due": tasks_due, "ahead": ahead[:12],
+        "prev": d - timedelta(days=1), "next": d + timedelta(days=1), "kinds": KINDS,
+        "month": d.replace(day=1)})

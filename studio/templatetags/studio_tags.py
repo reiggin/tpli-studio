@@ -59,6 +59,10 @@ ICONS = {
     "admin": '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.3 2"/>',
+    "upload": '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
+    "calendar": '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+    "chevron-left": '<path d="M15 6l-6 6 6 6"/>',
+    "sparkle": '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
     "arrow": '<path d="M9 6l6 6-6 6"/>',
     "logout": '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
 }
@@ -84,3 +88,21 @@ def initials(user):
 @register.filter
 def health_label(level):
     return {"green": "On track", "amber": "Needs a look", "red": "At risk", "grey": "Not active"}.get(level, "")
+
+
+@register.inclusion_tag("studio/_minical.html", takes_context=True)
+def minical(context):
+    """The sidebar month for the person signed in. Opens on the month of the day being viewed, if any."""
+    from django.utils import timezone
+    from ..access import visible_projects
+    from ..calendar_data import month_grid
+    request = context["request"]
+    today = timezone.localdate()
+    first = context.get("month") or today.replace(day=1)
+    return {"cal": month_grid(first.year, first.month, visible_projects(request.user), today), "today": today,
+            "selected": context.get("day")}
+
+
+@register.filter
+def get_item(d, key):
+    return d.get(key, "") if d else ""

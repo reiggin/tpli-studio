@@ -1,3 +1,15 @@
+1.0 beta3 (December 2026)
+
+- Contacts: Import from CSV. Choose a file, check how each column matches a Studio field (Studio guesses from the
+  column names), preview the first few, choose what to do with contacts already in Studio, then import.
+  A summary lists what was added, filled in or skipped, and why. Owner and Admin only.
+- Contacts have a birthday (year optional).
+- Sidebar calendar: the month at a glance with dots for project dates, contact birthdays and federal holidays.
+  Click a day for its page: what's on that day, the tasks due, and the next two weeks.
+- The TPLI logo now sits at the top of the sidebar and the sign-in page, with "Studio" under it.
+- New favicon: the plumb bob from the logo, in the brand slate and blush.
+- Settings, Admin, What's new and Sign out moved into a menu that opens from your name at the bottom of the sidebar.
+
 1.0 beta2 (December 2026)
 
 New look. Nothing about how the portal works changed.

@@ -65,10 +65,16 @@ urlpatterns = [
 
     path("contacts/", views.contacts, name="contacts"),
     path("contacts/new/", views.contact_edit, name="contact_new"),
+    path("contacts/import/", views.contacts_import, name="contacts_import"),
+    path("contacts/import/match/", views.contacts_import_map, name="contacts_import_map"),
+    path("contacts/import/cancel/", views.contacts_import_cancel, name="contacts_import_cancel"),
     path("contacts/<int:pk>/", views.contact_detail, name="contact_detail"),
     path("contacts/<int:pk>/edit/", views.contact_edit, name="contact_edit"),
 
     path("cal/<str:token>.ics", views.calendar_feed, name="calendar_feed"),
+    path("agenda/", views.calendar_day, name="calendar_today"),
+    path("agenda/mini/", views.calendar_mini, name="calendar_mini"),
+    path("agenda/<str:day>/", views.calendar_day, name="calendar_day"),
     path("settings/", views.settings_page, name="settings"),
     path("changelog/", views.changelog, name="changelog"),
 ]

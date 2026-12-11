@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Studio{% endblock %} | The Plumb Line Interiors</title>
+  <link rel="icon" href="{% static 'studio/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'studio/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'studio/apple-touch-icon.png' %}">
+  <meta name="theme-color" content="#596f7a">
   <link rel="stylesheet" href="{% static 'studio/app.css' %}">
   {% block head %}{% endblock %}
   <script src="{% static 'studio/htmx.min.js' %}" defer></script>
@@ -12,13 +16,12 @@
 {% if user.is_authenticated %}
 <div class="shell">
   <aside class="side" id="site-menu">
-    <a class="brand" href="{% url 'today' %}"><span class="wordmark">The Plumb Line<small>Interiors Studio</small></span></a>
+    <a class="brand" href="{% url 'today' %}">{% if brand_logo %}<img src="{% static brand_logo %}" alt="The Plumb Line Interiors"><span class="studio-tag">Studio</span>{% else %}<span class="wordmark">The Plumb Line<small>Interiors Studio</small></span>{% endif %}</a>
     <button type="button" class="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="site-menu"><span class="hb-icon" aria-hidden="true"><i></i><i></i><i></i></span>Menu</button>
     <a class="myday" href="{% url 'today' %}">
       <span class="lbl">My day</span>
       <span class="row"><span class="big">{{ nav_due }}</span>{% if nav_overdue %}<span class="pill red">{{ nav_overdue }} overdue</span>{% elif nav_due %}<span class="pill brand">Due today</span>{% else %}<span class="pill green">All clear</span>{% endif %}</span>
       <span class="sub">task{{ nav_due|pluralize }} due today or earlier</span>
-      <span class="go">Open Today &rsaquo;</span>
     </a>
     {% with n=request.resolver_match.url_name %}
     <nav>
@@ -29,17 +32,24 @@
       {% if can_money %}<a href="{% url 'billing' %}" class="{% if n|slice:':7' == 'billing' %}on{% endif %}">{% icon "billing" %}<span class="lbl">Billing</span></a>{% endif %}
       <a href="{% url 'leads' %}" class="{% if n|slice:':4' == 'lead' %}on{% endif %}">{% icon "leads" %}<span class="lbl">Leads</span>{% if nav_leads %}<span class="badge-n">{{ nav_leads }}</span>{% endif %}</a>
       <a href="{% url 'contacts' %}" class="{% if n|slice:':7' == 'contact' %}on{% endif %}">{% icon "contacts" %}<span class="lbl">Contacts</span></a>
-      <a href="{% url 'settings' %}" class="{% if n == 'settings' %}on{% endif %}">{% icon "settings" %}<span class="lbl">Settings</span></a>
-      {% if user.is_staff %}<a href="/admin/">{% icon "admin" %}<span class="lbl">Admin</span></a>{% endif %}
     </nav>
     {% endwith %}
+    {% minical %}
     <div class="spacer"></div>
-    <div class="who">
-      <span class="avatar">{{ user|initials }}</span>
-      <div style="flex:1;min-width:0"><div class="nm">{{ user|person }}</div><div class="rl">{{ me.get_role_display }}</div></div>
-      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn sm" title="Sign out" aria-label="Sign out">{% icon "logout" %}</button></form>
+    <div class="who-wrap">
+      <div class="usermenu" id="usermenu" role="menu" hidden>
+        <div class="um-head"><span class="avatar">{{ user|initials }}</span><div><div class="nm">{{ user|person }}</div><div class="rl">{{ user.email|default:me.get_role_display }}</div></div></div>
+        <a role="menuitem" href="{% url 'settings' %}">{% icon "settings" %}Settings</a>
+        {% if user.is_staff %}<a role="menuitem" href="/admin/">{% icon "admin" %}Admin</a>{% endif %}
+        <a role="menuitem" href="{% url 'changelog' %}">{% icon "sparkle" %}What's new <span class="muted small" style="margin-left:auto">{{ studio_version }}</span></a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button role="menuitem" class="um-out">{% icon "logout" %}Sign out</button></form>
+      </div>
+      <button type="button" class="who" aria-haspopup="menu" aria-expanded="false" aria-controls="usermenu">
+        <span class="avatar">{{ user|initials }}</span>
+        <span style="flex:1;min-width:0;text-align:left"><span class="nm">{{ user|person }}</span><span class="rl">{{ me.get_role_display }}</span></span>
+        <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
+      </button>
     </div>
-    <a class="ver" href="{% url 'changelog' %}" title="What is new">Version {{ studio_version }}</a>
   </aside>
   <main>
     {% if nav_timer %}
@@ -69,6 +79,15 @@
 document.addEventListener('submit', function(e){
   var f = e.target; if (f.dataset.confirm && !confirm(f.dataset.confirm)) e.preventDefault();
 });
+// The menu that opens from your name
+(function(){
+  var btn = document.querySelector('button.who'), menu = document.getElementById('usermenu'); if(!btn || !menu) return;
+  function setOpen(open){ menu.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.classList.toggle('open', open);
+    if (open) { var first = menu.querySelector('[role=menuitem]'); if (first) first.focus(); } }
+  btn.addEventListener('click', function(e){ e.stopPropagation(); setOpen(menu.hidden); });
+  document.addEventListener('click', function(e){ if(!menu.hidden && !menu.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !menu.hidden){ setOpen(false); btn.focus(); } });
+})();
 // Phone menu button
 (function(){
   var btn = document.querySelector('.hamburger'); if(!btn) return;

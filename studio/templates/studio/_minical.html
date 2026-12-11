@@ -1,0 +1,15 @@
+<div class="minical" id="minical">
+  <div class="mc-head">
+    <button type="button" class="mc-nav" hx-get="{% url 'calendar_mini' %}?month={{ cal.prev|date:'Y-m' }}" hx-target="#minical" hx-swap="outerHTML" aria-label="Previous month">&lsaquo;</button>
+    <a class="mc-title" href="{% url 'calendar_today' %}" title="Open today">{{ cal.first|date:"F Y" }}</a>
+    <button type="button" class="mc-nav" hx-get="{% url 'calendar_mini' %}?month={{ cal.next|date:'Y-m' }}" hx-target="#minical" hx-swap="outerHTML" aria-label="Next month">&rsaquo;</button>
+  </div>
+  <div class="mc-grid" role="grid" aria-label="{{ cal.first|date:'F Y' }}">
+    <span class="mc-dow">S</span><span class="mc-dow">M</span><span class="mc-dow">T</span><span class="mc-dow">W</span><span class="mc-dow">T</span><span class="mc-dow">F</span><span class="mc-dow">S</span>
+    {% for week in cal.weeks %}{% for d in week %}
+    <a class="mc-day{% if not d.in_month %} off{% endif %}{% if d.today %} today{% endif %}{% if selected and d.date == selected %} sel{% endif %}" href="{% url 'calendar_day' d.date|date:'Y-m-d' %}"
+       title="{{ d.date|date:'D, M j' }}{% if d.title %}: {{ d.title }}{% endif %}">{{ d.date.day }}{% if d.kinds %}<span class="dots">{% for k in d.kinds %}<i class="dot {{ k }}"></i>{% endfor %}</span>{% endif %}</a>
+    {% endfor %}{% endfor %}
+  </div>
+  <div class="mc-key"><span><i class="dot project"></i>Project</span><span><i class="dot birthday"></i>Birthday</span><span><i class="dot holiday"></i>Holiday</span></div>
+</div>

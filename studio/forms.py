@@ -309,8 +309,8 @@ class ConvertLeadForm(StyledMixin, forms.Form):
 class ContactForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Contact
-        fields = ["name", "company", "kind", "email", "phone", "address", "newsletter_opt_in", "notes"]
-        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+        fields = ["name", "company", "kind", "email", "phone", "address", "birthday", "newsletter_opt_in", "notes"]
+        widgets = {"notes": forms.Textarea(attrs={"rows": 3}), "birthday": DateInput()}
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)

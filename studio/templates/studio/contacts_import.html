@@ -1,0 +1,99 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}Import contacts{% endblock %}
+{% block content %}
+<div class="top">
+  <div><div class="eyebrow">Contacts</div><h1>Import from CSV</h1></div>
+  <div class="actions"><a class="btn" href="{% url 'contacts' %}">Back to Contacts</a></div>
+</div>
+<ol class="steps">
+  <li class="{% if step == 1 %}now{% else %}done{% endif %}"><b>1</b>Choose a file</li>
+  <li class="{% if step == 2 %}now{% elif step > 2 %}done{% endif %}"><b>2</b>Match the columns</li>
+  <li class="{% if step == 3 %}now{% endif %}"><b>3</b>Done</li>
+</ol>
+
+{% if step == 1 %}
+<div class="card" style="max-width:720px">
+  <h2>Choose a CSV file</h2>
+  <p class="muted" style="margin-top:0">Export your list from Mydoma, Google Contacts, Outlook, Excel or any spreadsheet as a <b>.csv</b> file. The first row should hold the column names. Up to 5,000 contacts at a time.</p>
+  {% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <label class="drop" for="id_file">
+      {% icon "upload" %}<span><b>Click to choose a file</b><br><span class="muted small" id="fname">CSV, 3 MB or less</span></span>
+      <input type="file" name="file" id="id_file" accept=".csv,text/csv" required>
+    </label>
+    <button class="btn primary" style="margin-top:16px">Next: match the columns</button>
+  </form>
+  <p class="small muted" style="margin-bottom:0">Nothing is saved until you confirm on the next screen.</p>
+</div>
+
+{% elif step == 2 %}
+<form method="post">{% csrf_token %}
+<div class="card">
+  <h2>Match each column to a Studio field</h2>
+  <p class="muted" style="margin-top:0"><b>{{ file }}</b> has {{ total }} contact{{ total|pluralize }}. Studio guessed the matches from the column names. Check each one, and pick <b>Skip</b> for anything you don't need.</p>
+  {% for e in errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+  <div class="tbl-wrap"><table class="map">
+    <thead><tr><th>Column in your file</th><th>Example values</th><th style="width:300px">Goes into</th></tr></thead>
+    <tbody>
+    {% for c in columns %}
+    <tr class="{% if c.guess %}matched{% endif %}">
+      <td><b>{{ c.header }}</b></td>
+      <td class="muted small">{% for s in c.samples %}{{ s|truncatechars:40 }}{% if not forloop.last %}<br>{% endif %}{% empty %}<i>empty</i>{% endfor %}</td>
+      <td><select class="input" name="col{{ c.i }}" aria-label="Field for {{ c.header }}">
+        {% for key, label in fields %}<option value="{{ key }}" {% if key == c.guess %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div class="grid g2" style="margin-top:18px">
+  <div class="card">
+    <h2>Options</h2>
+    <div class="field"><label for="dk">Type for rows with no type column</label>
+      <select class="input" id="dk" name="default_kind">{% for v, l in kinds %}<option value="{{ v }}" {% if v == default_kind %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label>When a contact is already in Studio (same email)</label>
+      <label class="radio"><input type="radio" name="duplicates" value="skip" {% if duplicates != 'fill' %}checked{% endif %}> Leave it alone</label>
+      <label class="radio"><input type="radio" name="duplicates" value="fill" {% if duplicates == 'fill' %}checked{% endif %}> Fill in its blank fields from the file</label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Preview of the first {{ preview|length }}</h2>
+    {% if preview %}
+    {% for p in preview %}
+    <div class="trow"><span class="avatar" style="width:34px;height:34px;font-size:.78rem">{{ p.name|slice:":1"|upper }}</span><div class="body"><span class="ttl">{{ p.name|default:"(no name)" }}</span>
+      <div class="meta">{{ p.company }}{% if p.company and p.email %} · {% endif %}{{ p.email }}{% if p.phone %} · {{ p.phone }}{% endif %}{% if p.address %} · {{ p.address|truncatechars:40 }}{% endif %}{% if p.birthday %} · born {{ p.birthday|date:"M j" }}{% endif %}</div></div></div>
+    {% endfor %}
+    <button class="btn sm" name="preview" value="1">Update preview</button>
+    {% else %}<p class="muted">Fix the matches above to see a preview.</p>{% endif %}
+  </div>
+</div>
+<div class="actions" style="margin-top:18px">
+  <button class="btn primary">Import {{ total }} contact{{ total|pluralize }}</button>
+  <button class="btn" formaction="{% url 'contacts_import_cancel' %}" formnovalidate>Cancel</button>
+</div>
+</form>
+
+{% else %}
+<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <div class="tile {% if result.created %}clay{% else %}quiet{% endif %}"><span class="n">{{ result.created }}</span><span class="k">Added</span><span class="d">New contacts from {{ file }}</span></div>
+  <div class="tile {% if result.updated %}blue{% else %}quiet{% endif %}"><span class="n">{{ result.updated }}</span><span class="k">Filled in</span><span class="d">Existing contacts given missing details</span></div>
+  <div class="tile {% if result.skipped %}amber{% else %}quiet{% endif %}"><span class="n">{{ result.skipped|length }}</span><span class="k">Skipped</span><span class="d">Of {{ total }} row{{ total|pluralize }} in the file</span></div>
+</div>
+{% if result.skipped or result.notes %}
+<div class="grid g2">
+  {% if result.skipped %}<div class="card"><h2>Skipped rows</h2><ul class="small" style="margin:0;padding-left:18px">{% for s in result.skipped|slice:":200" %}<li>{{ s }}</li>{% endfor %}</ul>{% if result.skipped|length > 200 %}<p class="small muted">And {{ result.skipped|length|add:-200 }} more.</p>{% endif %}</div>{% endif %}
+  {% if result.notes %}<div class="card"><h2>Imported, with a note</h2><ul class="small" style="margin:0;padding-left:18px">{% for s in result.notes|slice:":200" %}<li>{{ s }}</li>{% endfor %}</ul></div>{% endif %}
+</div>
+{% endif %}
+<div class="actions" style="margin-top:18px"><a class="btn primary" href="{% url 'contacts' %}">See contacts</a><a class="btn" href="{% url 'contacts_import' %}">Import another file</a></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var f = document.getElementById('id_file'); if (!f) return;
+  f.addEventListener('change', function(){ document.getElementById('fname').textContent = f.files.length ? f.files[0].name : 'CSV, 3 MB or less'; });
+})();
+</script>
+{% endblock %}

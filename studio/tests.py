@@ -416,3 +416,130 @@ class SettingsTests(Base):
         f = FeeLineForm({"kind": "fixed", "service": self.design.pk, "label": "Design fee"})
         self.assertFalse(f.is_valid())
         self.assertTrue(FeeLine)
+
+
+class ImportTests(Base):
+    CSV = (b"First Name,Last Name,E-mail Address,Mobile Phone,Company,Type,Birthday,City,State,Zip,Newsletter\n"
+           b"Pat,Morgan,pat@example.com,704-555-0101,,Client,05/17/1980,Concord,NC,28025,yes\n"
+           b"Gil,Builder,gil@example.com,704-555-0102,GL Construction,GC,March 3,,,,\n"
+           b"Pat,Again,PAT@example.com,,,,,,,,\n"
+           b",,,,,,,,,,\n"
+           b"Bad,Date,bad@example.com,,,,someday,,,,\n")
+
+    def upload(self, data=None):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.amy)
+        return self.client.post(reverse("contacts_import"),
+                                {"file": SimpleUploadedFile("list.csv", data or self.CSV, content_type="text/csv")})
+
+    def test_guesses_and_import(self):
+        r = self.upload()
+        self.assertRedirects(r, reverse("contacts_import_map"))
+        r = self.client.get(reverse("contacts_import_map"))
+        cols = {c["header"]: c["guess"] for c in r.context["columns"]}
+        self.assertEqual(cols["First Name"], "first_name")
+        self.assertEqual(cols["E-mail Address"], "email")
+        self.assertEqual(cols["Mobile Phone"], "phone")
+        self.assertEqual(cols["Zip"], "zip")
+        post = {f"col{c['i']}": c["guess"] for c in r.context["columns"]}
+        post.update({"default_kind": "client", "duplicates": "skip"})
+        r = self.client.post(reverse("contacts_import_map"), post)
+        res = r.context["result"]
+        self.assertEqual(res["created"], 3)
+        pat = Contact.objects.get(email="pat@example.com")
+        self.assertEqual(pat.name, "Pat Morgan")
+        self.assertEqual(pat.address, "Concord, NC 28025")
+        self.assertEqual(str(pat.birthday), "1980-05-17")
+        self.assertTrue(pat.newsletter_opt_in)
+        gil = Contact.objects.get(email="gil@example.com")
+        self.assertEqual((gil.kind, gil.birthday.month, gil.birthday.year), ("contractor", 3, Contact.NO_YEAR))
+        self.assertTrue(any("same email" in s for s in res["skipped"]))
+        self.assertTrue(any("someday" in s for s in res["notes"]))
+        self.assertNotIn("contact_import", self.client.session)
+
+    def test_duplicates_fill_blank_fields(self):
+        Contact.objects.create(name="Pat Morgan", email="pat@example.com")
+        self.upload()
+        r = self.client.get(reverse("contacts_import_map"))
+        post = {f"col{c['i']}": c["guess"] for c in r.context["columns"]}
+        post.update({"default_kind": "client", "duplicates": "fill"})
+        r = self.client.post(reverse("contacts_import_map"), post)
+        self.assertEqual(r.context["result"]["updated"], 1)
+        self.assertEqual(Contact.objects.get(email="pat@example.com").phone, "704-555-0101")
+
+    def test_mapping_rules(self):
+        self.upload()
+        r = self.client.post(reverse("contacts_import_map"), {"col0": "email", "col2": "email"})
+        self.assertContains(r, "Each field can be picked once")
+        r = self.client.post(reverse("contacts_import_map"), {"col3": "phone"})
+        self.assertContains(r, "Pick at least one column for the name")
+        self.assertFalse(Contact.objects.filter(email="gil@example.com").exists())
+
+    def test_preview_does_not_import(self):
+        self.upload()
+        self.client.post(reverse("contacts_import_map"), {"col0": "first_name", "col1": "last_name", "preview": "1"})
+        self.assertEqual(Contact.objects.count(), 0)
+
+    def test_bad_files_and_designers(self):
+        r = self.upload(b"just a header\n")
+        self.assertContains(r, "at least one contact")
+        self.client.force_login(self.des)
+        self.assertEqual(self.client.get(reverse("contacts_import")).status_code, 403)
+
+    def test_birthday_formats(self):
+        from .importer import parse_birthday
+        self.assertEqual(str(parse_birthday("1980-05-17")), "1980-05-17")
+        self.assertEqual(str(parse_birthday("5/17/80")), "1980-05-17")
+        self.assertEqual(parse_birthday("5/17").year, Contact.NO_YEAR)
+        self.assertEqual(str(parse_birthday("May 17, 1980")), "1980-05-17")
+        self.assertEqual(str(parse_birthday("17-May")), "1904-05-17")
+        self.assertIsNone(parse_birthday("13/45/2000"))
+
+
+class CalendarTests(Base):
+    def test_federal_holidays_2026(self):
+        from datetime import date
+        from .calendar_data import federal_holidays
+        h = federal_holidays(2026)
+        self.assertEqual(h[date(2026, 1, 19)], "Martin Luther King Jr. Day")
+        self.assertEqual(h[date(2026, 5, 25)], "Memorial Day")
+        self.assertEqual(h[date(2026, 11, 26)], "Thanksgiving Day")
+        self.assertEqual(h[date(2026, 7, 3)], "Independence Day (observed)")  # July 4, 2026 is a Saturday
+        self.assertEqual(h[date(2026, 9, 7)], "Labor Day")
+
+    def test_observed_new_year_falls_in_december(self):
+        from datetime import date
+        from .calendar_data import holidays_between
+        h = holidays_between(date(2027, 12, 1), date(2027, 12, 31))
+        self.assertEqual(h[date(2027, 12, 31)], "New Year's Day (observed)")  # Jan 1, 2028 is a Saturday
+
+    def test_month_and_day_views(self):
+        from datetime import date
+        p = self.make_project()
+        Milestone.objects.create(project=p, name="Install day", date=date(2026, 12, 15))
+        Contact.objects.create(name="Pat Bday", birthday=date(1904, 12, 15))
+        self.client.force_login(self.amy)
+        r = self.client.get(reverse("calendar_mini") + "?month=2026-12")
+        self.assertContains(r, "December 2026")
+        self.assertContains(r, "Install day")
+        self.assertContains(r, "Christmas Day")
+        r = self.client.get(reverse("calendar_day", args=["2026-12-15"]))
+        self.assertContains(r, "Install day")
+        self.assertContains(r, "Pat Bday&#x27;s birthday")
+        self.assertEqual(self.client.get(reverse("calendar_day", args=["nope"])).status_code, 404)
+
+    def test_designer_sees_only_own_project_dates(self):
+        from datetime import date
+        other = self.make_project(name="Not Dee's")
+        Milestone.objects.create(project=other, name="Secret milestone", date=date(2026, 12, 15))
+        self.client.force_login(self.des)
+        r = self.client.get(reverse("calendar_day", args=["2026-12-15"]))
+        self.assertNotContains(r, "Secret milestone")
+
+    def test_sidebar_has_calendar_and_user_menu(self):
+        self.client.force_login(self.amy)
+        r = self.client.get(reverse("today"))
+        self.assertContains(r, 'id="minical"')
+        self.assertContains(r, 'id="usermenu"')
+        self.assertContains(r, "Sign out")
+        self.assertContains(r, "favicon.svg")

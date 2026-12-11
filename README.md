@@ -1,6 +1,6 @@
 # TPLI Studio
 
-Version 1.0 beta2. See `CHANGELOG.md` and `docs/ROADMAP.md`.
+Version 1.0 beta3. See `CHANGELOG.md` and `docs/ROADMAP.md`.
 
 The project portal for The Plumb Line Interiors. It carries every project from first inquiry to close, for Amy, her admin and any designers she adds. It runs on the Unraid server next to the TPLR CRM, at **https://tplistudio.com**.
 
@@ -14,6 +14,8 @@ The project portal for The Plumb Line Interiors. It carries every project from f
 - **Fees.** Fixed, fixed in installments, hourly, and hourly with a cap, mixed on one project. Budget bars and warnings at 75% and 90%. Flat-fee lines show the effective hourly rate.
 - **Billing.** Review unbilled hours, approve them, print an invoice summary to type into QuickBooks Online, then mark them billed with the invoice number. Billed time locks.
 - **Leads.** A public inquiry form at `tplistudio.com/intake/` for the TPLI website. Leads track the phone consult, then become a project (with the client contact, fee lines and first tasks) at the in-person consult.
+- **Calendar.** A month in the sidebar with project dates, contact birthdays and federal holidays. Click a day for its page.
+- **Contacts import.** Bring in a CSV from Mydoma, Google Contacts, Outlook or a spreadsheet, matching each column before anything is saved.
 - **Calendar feed.** Each person gets a private link Google Calendar can subscribe to: their due dates and their projects' milestones.
 - **Roles.** Owner and Admin see everything, including rates and money. A Designer sees only the projects they lead or are on, and no dollar amounts.
 

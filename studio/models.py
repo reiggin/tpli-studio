@@ -140,15 +140,27 @@ class Contact(models.Model):
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=40, blank=True)
     address = models.CharField(max_length=255, blank=True)
+    birthday = models.DateField(null=True, blank=True,
+                                help_text="Year optional. A birthday saved without a year is stored as 1904.")
     notes = models.TextField(blank=True)
     newsletter_opt_in = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    NO_YEAR = 1904  # a leap year, so Feb 29 birthdays fit
 
     class Meta:
         ordering = ["name"]
 
     def __str__(self):
         return f"{self.name} ({self.company})" if self.company else self.name
+
+    @property
+    def birthday_display(self):
+        if not self.birthday:
+            return ""
+        if self.birthday.year == self.NO_YEAR:
+            return self.birthday.strftime("%B %-d")
+        return self.birthday.strftime("%m/%d/%Y")
 
 
 class ProjectTemplate(models.Model):

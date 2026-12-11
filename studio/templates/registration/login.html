@@ -1,9 +1,9 @@
-{% extends "studio/base.html" %}
+{% extends "studio/base.html" %}{% load static %}
 {% block title %}Sign in{% endblock %}
 {% block anon %}
 <div class="login-wrap">
   <div class="card login-card">
-    <div style="text-align:center;margin:6px 0 16px"><span class="wordmark" style="color:#2b2621;font-size:1.5rem">The Plumb Line<small style="color:#8a7a6b">Interiors Studio</small></span></div>
+    <div class="login-brand">{% if brand_logo %}<img src="{% static brand_logo %}" alt="The Plumb Line Interiors"><span class="studio-tag">Studio</span>{% else %}<span class="wordmark">The Plumb Line<small>Interiors Studio</small></span>{% endif %}</div>
     <form method="post">{% csrf_token %}
       {% if locked %}<div class="msg error">Too many failed tries. Wait 15 minutes, then try again.</div>{% elif form.errors %}<div class="msg error">Wrong username or password.</div>{% endif %}
       {% if messages %}{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}{% endif %}

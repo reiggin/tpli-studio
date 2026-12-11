@@ -9,6 +9,7 @@
       <dt>Phone</dt><dd>{% if contact.phone %}<a href="tel:{{ contact.phone }}">{{ contact.phone }}</a>{% endif %}</dd>
       <dt>Email</dt><dd>{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}</dd>
       <dt>Address</dt><dd>{{ contact.address }}</dd>
+      <dt>Birthday</dt><dd>{{ contact.birthday_display }}</dd>
       <dt>Newsletter</dt><dd>{% if contact.newsletter_opt_in %}Signed up{% else %}No{% endif %}</dd>
     </dl>
     {% if contact.notes %}<p style="white-space:pre-wrap">{{ contact.notes }}</p>{% endif %}

@@ -1,0 +1,38 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}{{ day|date:"l, F j" }}{% endblock %}
+{% block content %}
+<div class="top">
+  <div><div class="eyebrow">{% if day == today %}Today · {% endif %}{{ day|date:"Y" }}</div><h1>{{ day|date:"l, F j" }}</h1></div>
+  <div class="actions">
+    <a class="btn" href="{% url 'calendar_day' prev|date:'Y-m-d' %}" aria-label="Previous day">&lsaquo; {{ prev|date:"D" }}</a>
+    {% if day != today %}<a class="btn" href="{% url 'calendar_today' %}">Today</a>{% endif %}
+    <a class="btn" href="{% url 'calendar_day' next|date:'Y-m-d' %}" aria-label="Next day">{{ next|date:"D" }} &rsaquo;</a>
+  </div>
+</div>
+<div class="grid g-main">
+  <div>
+    <div class="card sec">
+      <h2>On this day <span class="n">{{ events|length }}</span></h2>
+      {% for e in events %}
+      <div class="ev {{ e.kind }}">
+        <span class="ev-k">{{ kinds|get_item:e.kind }}</span>
+        <div class="ev-b">{% if e.url %}<a href="{{ e.url }}">{{ e.label }}</a>{% else %}<b>{{ e.label }}</b>{% endif %}{% if e.sub %}<div class="muted small">{{ e.sub }}</div>{% endif %}</div>
+      </div>
+      {% empty %}<div class="muted small">No project dates, birthdays or holidays.</div>{% endfor %}
+    </div>
+    <div class="card sec">
+      <h2>Tasks due <span class="n">{{ tasks_due|length }}</span></h2>
+      {% for t in tasks_due %}{% include "studio/_task_row.html" with show_project=1 %}{% empty %}<div class="muted small">No open tasks due{% if day == today %} today{% else %} this day{% endif %}.</div>{% endfor %}
+    </div>
+  </div>
+  <div class="card sec">
+    <h2>Coming up</h2>
+    {% for d, evs in ahead %}
+    <div class="ahead">
+      <a class="ahead-d" href="{% url 'calendar_day' d|date:'Y-m-d' %}"><b>{{ d|date:"j" }}</b><span>{{ d|date:"D" }}</span></a>
+      <div style="flex:1;min-width:0">{% for e in evs %}<div class="ahead-e"><i class="dot {{ e.kind }}"></i>{% if e.url %}<a href="{{ e.url }}">{{ e.label }}</a>{% else %}{{ e.label }}{% endif %}{% if e.sub %} <span class="muted small">· {{ e.sub }}</span>{% endif %}</div>{% endfor %}</div>
+    </div>
+    {% empty %}<div class="muted small">Nothing in the next two weeks.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

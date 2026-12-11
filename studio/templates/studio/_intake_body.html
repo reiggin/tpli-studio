@@ -1,5 +1,5 @@
-<div class="public">
-  <div class="wordmark" style="color:#2b2621;font-size:1.3rem;margin-bottom:20px">The Plumb Line<small style="color:#8a7a6b">Interiors</small></div>
+{% load static %}<div class="public">
+  <div class="login-brand" style="text-align:left;margin-bottom:26px">{% if brand_logo %}<img src="{% static brand_logo %}" alt="The Plumb Line Interiors" style="margin:0">{% else %}<span class="wordmark">The Plumb Line<small>Interiors</small></span>{% endif %}</div>
   {% if thanks %}
   <h1>Thank you.</h1>
   <p>We have your message and will be in touch within one business day to set up a short phone call.</p>

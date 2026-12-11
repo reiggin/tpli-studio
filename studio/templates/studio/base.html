@@ -21,7 +21,7 @@
     <a class="myday" href="{% url 'today' %}">
       <span class="lbl">My day</span>
       <span class="row"><span class="big">{{ nav_due }}</span>{% if nav_overdue %}<span class="pill red">{{ nav_overdue }} overdue</span>{% elif nav_due %}<span class="pill brand">Due today</span>{% else %}<span class="pill green">All clear</span>{% endif %}</span>
-      <span class="sub">task{{ nav_due|pluralize }} due today or earlier</span>
+      <span class="sub">due today or earlier</span>
     </a>
     {% with n=request.resolver_match.url_name %}
     <nav>

@@ -1,3 +1,9 @@
+1.0 beta5 (December 2026)
+
+- Tighter sidebar: a one-line My day box, closer menu spacing and a smaller month calendar, so everything fits on a laptop screen.
+- Your name menu stays pinned to the bottom of the sidebar. On a short screen the rest scrolls behind it.
+- "Studio" is centered under the logo.
+
 1.0 beta4 (December 2026)
 
 Phones get everything the desktop has.

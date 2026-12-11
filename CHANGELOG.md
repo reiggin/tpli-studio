@@ -1,3 +1,8 @@
+1.0 beta6 (December 2026)
+
+- More breathing room between the sidebar menu items.
+- The month calendar sits at the bottom of the sidebar, just above your name.
+
 1.0 beta5 (December 2026)
 
 - Tighter sidebar: a one-line My day box, closer menu spacing and a smaller month calendar, so everything fits on a laptop screen.

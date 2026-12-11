@@ -1,3 +1,9 @@
+1.0 beta7 (December 2026)
+
+- Dark mode. Turn it on or off from the menu under your name. Your choice is saved to your login, so it follows you to every computer and phone.
+- On dark mode the sidebar and sign-in page use the all-white TPLI logo from the brand set.
+- The Schedule legend colors now match the bars on the chart.
+
 1.0 beta6 (December 2026)
 
 - More breathing room between the sidebar menu items.

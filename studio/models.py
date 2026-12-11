@@ -88,6 +88,7 @@ class Profile(models.Model):
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.DESIGNER)
     initials = models.CharField(max_length=4, blank=True)
     calendar_token = models.CharField(max_length=64, default=new_token, unique=True)
+    theme = models.CharField(max_length=10, choices=[("light", "Light"), ("dark", "Dark")], default="light")
 
     def __str__(self):
         return f"{self.user} ({self.get_role_display()})"

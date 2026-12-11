@@ -913,6 +913,25 @@ def calendar_feed(request, token):
 
 
 @login_required
+@require_POST
+def set_theme(request):
+    """Switch light/dark. Saved on the profile (follows you to every device) and in a cookie (login page)."""
+    theme = "dark" if request.POST.get("theme") == "dark" else "light"
+    if request.user.is_authenticated:
+        p = profile(request.user)
+        if p.theme != theme:
+            p.theme = theme
+            p.save(update_fields=["theme"])
+    if request.headers.get("X-Requested-With") == "fetch":
+        resp = HttpResponse(status=204)
+    else:
+        nxt = request.POST.get("next") or "/"
+        resp = redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/")
+    resp.set_cookie("theme", theme, max_age=365 * 24 * 3600, samesite="Lax", secure=request.is_secure())
+    return resp
+
+
+@login_required
 def settings_page(request):
     p = profile(request.user)
     if request.method == "POST" and request.POST.get("reset_calendar"):

@@ -565,3 +565,30 @@ class PhoneParityTests(Base):
         self.client.force_login(self.amy)
         r = self.client.get(reverse("project_detail", args=[p.pk]))
         self.assertContains(r, 'id="stage-pick"')
+
+
+class ThemeTests(Base):
+    def test_dark_mode_saves_to_profile_and_renders(self):
+        self.client.force_login(self.amy)
+        r = self.client.get("/")
+        self.assertContains(r, 'data-theme="light"')
+        self.assertContains(r, 'class="um-theme"')
+        r = self.client.post("/theme/", {"theme": "dark", "next": "/tasks/"})
+        self.assertRedirects(r, "/tasks/", fetch_redirect_response=False)
+        self.amy.profile.refresh_from_db()
+        self.assertEqual(self.amy.profile.theme, "dark")
+        self.assertEqual(r.cookies["theme"].value, "dark")
+        r = self.client.get("/")
+        self.assertContains(r, 'data-theme="dark"')
+        self.assertContains(r, 'aria-checked="true"')
+        r = self.client.post("/theme/", {"theme": "light"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 204)
+
+    def test_next_cannot_leave_the_site(self):
+        self.client.force_login(self.amy)
+        r = self.client.post("/theme/", {"theme": "dark", "next": "//evil.example.com/"})
+        self.assertEqual(r["Location"], "/")
+
+    def test_login_page_uses_cookie(self):
+        self.client.cookies["theme"] = "dark"
+        self.assertContains(self.client.get("/login/"), 'data-theme="dark"')

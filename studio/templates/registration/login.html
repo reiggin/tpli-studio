@@ -3,7 +3,7 @@
 {% block anon %}
 <div class="login-wrap">
   <div class="card login-card">
-    <div class="login-brand">{% if brand_logo %}<img src="{% static brand_logo %}" alt="The Plumb Line Interiors"><span class="studio-tag">Studio</span>{% else %}<span class="wordmark">The Plumb Line<small>Interiors Studio</small></span>{% endif %}</div>
+    <div class="login-brand">{% if brand_logo %}<img class="logo-light" src="{% static brand_logo %}" alt="The Plumb Line Interiors">{% if brand_logo_dark %}<img class="logo-dark" src="{% static brand_logo_dark %}" alt="The Plumb Line Interiors">{% endif %}<span class="studio-tag">Studio</span>{% else %}<span class="wordmark">The Plumb Line<small>Interiors Studio</small></span>{% endif %}</div>
     <form method="post">{% csrf_token %}
       {% if locked %}<div class="msg error">Too many failed tries. Wait 15 minutes, then try again.</div>{% elif form.errors %}<div class="msg error">Wrong username or password.</div>{% endif %}
       {% if messages %}{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}{% endif %}

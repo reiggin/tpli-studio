@@ -1,5 +1,5 @@
 {% load static studio_tags %}<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme|default:'light' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
   <link rel="icon" href="{% static 'studio/favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'studio/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="{% static 'studio/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="#596f7a">
+  <meta name="theme-color" content="{% if theme == 'dark' %}#16120f{% else %}#596f7a{% endif %}">
   <link rel="stylesheet" href="{% static 'studio/app.css' %}">
   {% block head %}{% endblock %}
   <script src="{% static 'studio/htmx.min.js' %}" defer></script>
@@ -16,7 +16,7 @@
 {% if user.is_authenticated %}
 <div class="shell">
   <aside class="side" id="site-menu">
-    <a class="brand" href="{% url 'today' %}">{% if brand_logo %}<img src="{% static brand_logo %}" alt="The Plumb Line Interiors"><span class="studio-tag">Studio</span>{% else %}<span class="wordmark">The Plumb Line<small>Interiors Studio</small></span>{% endif %}</a>
+    <a class="brand" href="{% url 'today' %}">{% if brand_logo %}<img class="logo-light" src="{% static brand_logo %}" alt="The Plumb Line Interiors">{% if brand_logo_dark %}<img class="logo-dark" src="{% static brand_logo_dark %}" alt="The Plumb Line Interiors">{% endif %}<span class="studio-tag">Studio</span>{% else %}<span class="wordmark">The Plumb Line<small>Interiors Studio</small></span>{% endif %}</a>
     <button type="button" class="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="site-menu"><span class="hb-icon" aria-hidden="true"><i></i><i></i><i></i></span>Menu</button>
     <a class="myday" href="{% url 'today' %}">
       <span class="lbl">My day</span>
@@ -41,6 +41,7 @@
         <div class="um-head"><span class="avatar">{{ user|initials }}</span><div><div class="nm">{{ user|person }}</div><div class="rl">{{ user.email|default:me.get_role_display }}</div></div></div>
         <a role="menuitem" href="{% url 'settings' %}">{% icon "settings" %}Settings</a>
         {% if user.is_staff %}<a role="menuitem" href="/admin/">{% icon "admin" %}Admin</a>{% endif %}
+        <form method="post" action="{% url 'set_theme' %}" class="um-theme-form">{% csrf_token %}<input type="hidden" name="theme" value="{% if theme == 'dark' %}light{% else %}dark{% endif %}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" role="menuitemcheckbox" class="um-theme" aria-checked="{% if theme == 'dark' %}true{% else %}false{% endif %}">{% icon "moon" %}Dark mode<span class="switch" aria-hidden="true"></span></button></form>
         <a role="menuitem" href="{% url 'changelog' %}">{% icon "sparkle" %}What's new <span class="muted small" style="margin-left:auto">{{ studio_version }}</span></a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button role="menuitem" class="um-out">{% icon "logout" %}Sign out</button></form>
       </div>
@@ -83,10 +84,24 @@ document.addEventListener('submit', function(e){
 (function(){
   var btn = document.querySelector('button.who'), menu = document.getElementById('usermenu'); if(!btn || !menu) return;
   function setOpen(open){ menu.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.classList.toggle('open', open);
-    if (open) { var first = menu.querySelector('[role=menuitem]'); if (first) first.focus(); } }
+    if (open) { var first = menu.querySelector('[role^=menuitem]'); if (first) first.focus(); } }
   btn.addEventListener('click', function(e){ e.stopPropagation(); setOpen(menu.hidden); });
   document.addEventListener('click', function(e){ if(!menu.hidden && !menu.contains(e.target)) setOpen(false); });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !menu.hidden){ setOpen(false); btn.focus(); } });
+})();
+// Dark mode switch: flips right away, then saves to your profile
+(function(){
+  var b = document.querySelector('.um-theme'); if(!b) return;
+  b.addEventListener('click', function(e){
+    e.preventDefault(); e.stopPropagation();
+    var dark = document.documentElement.getAttribute('data-theme') !== 'dark', theme = dark ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    b.setAttribute('aria-checked', dark ? 'true' : 'false');
+    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#16120f' : '#596f7a';
+    var f = b.form, fd = new FormData(f); fd.set('theme', theme);
+    f.querySelector('[name=theme]').value = dark ? 'light' : 'dark';
+    fetch(f.action, {method:'POST', body:fd, credentials:'same-origin', headers:{'X-Requested-With':'fetch'}}).catch(function(){});
+  });
 })();
 // Phone menu button
 (function(){

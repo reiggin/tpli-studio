@@ -1,5 +1,5 @@
 {% load static %}<div class="public">
-  <div class="login-brand" style="text-align:left;margin-bottom:26px">{% if brand_logo %}<img src="{% static brand_logo %}" alt="The Plumb Line Interiors" style="margin:0">{% else %}<span class="wordmark">The Plumb Line<small>Interiors</small></span>{% endif %}</div>
+  <div class="login-brand" style="text-align:left;margin-bottom:26px">{% if brand_logo %}<img class="logo-light" src="{% static brand_logo %}" alt="The Plumb Line Interiors" style="margin:0">{% if brand_logo_dark %}<img class="logo-dark" src="{% static brand_logo_dark %}" alt="The Plumb Line Interiors" style="margin:0">{% endif %}{% else %}<span class="wordmark">The Plumb Line<small>Interiors</small></span>{% endif %}</div>
   {% if thanks %}
   <h1>Thank you.</h1>
   <p>We have your message and will be in touch within one business day to set up a short phone call.</p>

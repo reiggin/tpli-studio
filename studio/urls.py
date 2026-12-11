@@ -78,5 +78,6 @@ urlpatterns = [
     path("agenda/mini/", views.calendar_mini, name="calendar_mini"),
     path("agenda/<str:day>/", views.calendar_day, name="calendar_day"),
     path("settings/", views.settings_page, name="settings"),
+    path("theme/", views.set_theme, name="set_theme"),
     path("changelog/", views.changelog, name="changelog"),
 ]

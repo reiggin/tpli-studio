@@ -1,7 +1,8 @@
 {% load studio_tags %}
 <div class="phead">
   <div>
-    <h1><span class="health {{ health }}" title="{{ reasons|join:'; ' }}"></span>{{ project }}
+    <div class="eyebrow">{{ project.phase }} · Stage {{ project.stage }} of 11</div>
+    <h1>{{ project }} <span class="hpill {{ health }}" title="{{ reasons|join:'; ' }}">{{ health|health_label }}</span>
       {% if project.status != 'active' %}<span class="pill">{{ project.get_status_display }}</span>{% endif %}
       {% if project.priority == 1 %}<span class="pill red">High priority</span>{% endif %}</h1>
     <div class="sub">
@@ -12,23 +13,26 @@
       {% if next_milestone %} · Next: &#9670; {{ next_milestone.name }} {{ next_milestone.date|date:"m/d" }}{% endif %}
       {% if project.files_link %} · <a href="{{ project.files_link }}" target="_blank" rel="noopener">Files</a>{% endif %}
     </div>
-    {% if reasons %}<div class="small {% if health == 'red' %}overdue{% else %}today{% endif %}" style="margin-top:4px">{{ reasons|join:" · " }}</div>{% endif %}
+    {% if reasons %}<div class="why {% if health == 'red' %}overdue{% else %}today{% endif %}">{{ reasons|join:" · " }}</div>{% endif %}
   </div>
   <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">
     {% if not timer or timer.project_id != project.pk %}
-    <form method="post" action="{% url 'timer_start' %}">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn primary">&#9654; Start timer</button></form>
+    <form method="post" action="{% url 'timer_start' %}">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn primary">{% icon "play" %}Start timer</button></form>
     {% endif %}
-    <a class="btn" href="{% url 'time_new' %}?project={{ project.pk }}">Log time</a>
+    <a class="btn" href="{% url 'time_new' %}?project={{ project.pk }}">{% icon "clock" %}Log time</a>
     <a class="btn" href="{% url 'project_edit' project.pk %}">Edit</a>
   </div>
 </div>
+<div class="stagetrack">
+<div class="groups" aria-hidden="true"><span style="flex:5">Win the client</span><span style="flex:3">Design</span><span style="flex:2">Deliver</span><span style="flex:1">Close</span></div>
 <div class="stagebar" aria-label="Stages">
   {% for value, label in stages %}
   <form method="post" action="{% url 'project_stage' project.pk %}" class="{% if value == project.stage %}now{% elif value < project.stage %}past{% endif %}">{% csrf_token %}
     <input type="hidden" name="stage" value="{{ value }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button title="{% if value == project.stage %}Current stage{% else %}Move to {{ label }}{% endif %}" {% if value == project.stage %}disabled{% endif %}>{{ value }}. {{ label }}</button>
+    <button title="{% if value == project.stage %}Current stage{% else %}Move to {{ label }}{% endif %}" {% if value == project.stage %}disabled aria-current="step"{% endif %}><i></i><span>{{ label }}</span></button>
   </form>
   {% endfor %}
+</div>
 </div>
 <nav class="ptabs">
   <a href="{% url 'project_detail' project.pk %}" class="{% if tab == 'overview' %}on{% endif %}">Overview</a>

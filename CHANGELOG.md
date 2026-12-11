@@ -1,3 +1,15 @@
+1.0 beta2 (December 2026)
+
+New look. Nothing about how the portal works changed.
+
+- Bolder, warmer design: a new typeface (Plus Jakarta Sans), big numbers, one clay accent color, roomier cards.
+- New sidebar with icons, a "My day" card showing what is due, and your name and role at the bottom.
+- Today opens with four status tiles: Overdue, Due today, Check in, Stalled.
+- Projects board cards carry a colored edge for health, with "On track", "Needs a look" or "At risk" spelled out.
+- Project pages show the stage as a track grouped by phase, and the tabs are a single switcher.
+- Progress bars are split into blocks so hours used reads at a glance.
+- Signing in while already signed in now goes straight to Today.
+
 1.0 beta1 (December 2026)
 
 First version: projects, tasks and time.

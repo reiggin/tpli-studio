@@ -2,8 +2,8 @@
 {% block title %}Projects{% endblock %}
 {% block content %}
 <div class="top">
-  <h1>Projects <span class="muted" style="font-weight:400;font-size:1rem">{{ count }}</span></h1>
-  <div class="actions"><a class="btn primary" href="{% url 'project_new' %}">New project</a></div>
+  <div><div class="eyebrow">{{ count }} project{{ count|pluralize }}</div><h1>Projects</h1></div>
+  <div class="actions"><a class="btn primary" href="{% url 'project_new' %}">{% icon "plus" %}New project</a></div>
 </div>
 <form class="filters" method="get">
   <span class="seg"><a class="{% if view == 'board' %}on{% endif %}" href="?view=board&status={{ status }}&who={{ who }}{% if attention %}&attention=1{% endif %}">Board</a><a class="{% if view == 'list' %}on{% endif %}" href="?view=list&status={{ status }}&who={{ who }}{% if attention %}&attention=1{% endif %}">List</a></span>
@@ -33,15 +33,15 @@
   <div class="col">
     <h3><span>{{ col.name }}</span><span class="count">{{ col.cards|length }}</span></h3>
     {% for c in col.cards %}
-    <div class="pcard">
-      <div class="top-row"><span class="health {{ c.health }}" title="{{ c.reasons|join:'; ' }}"></span>
+    <div class="pcard h-{{ c.health }}" title="{{ c.health|health_label }}{% if c.reasons %}: {{ c.reasons|join:'; ' }}{% endif %}">
+      <div class="top-row">
         <div style="flex:1;min-width:0"><a class="nm" href="{% url 'project_detail' c.p.pk %}">{{ c.p }}</a>
           <div class="meta">{% if c.p.client %}{{ c.p.client.name }} · {% endif %}{{ c.p.get_stage_display }}{% if c.p.status == 'on_hold' %} · <span class="pill">On hold</span>{% endif %}{% if c.p.priority == 1 %} · <span class="pill red">High</span>{% endif %}</div>
         </div></div>
       {% if c.budget.estimate %}<div class="meta" style="margin-top:6px"><span class="meter {% if c.budget.percent >= 90 %}red{% elif c.budget.percent >= 75 %}amber{% endif %}"><i style="width:{{ c.budget.bar }}%"></i></span>{{ c.budget.hours|hrs }} of {{ c.budget.estimate|hrs }} hrs</div>
       {% elif c.budget.hours %}<div class="meta" style="margin-top:6px">{{ c.budget.hours|hrs }} hrs logged</div>{% endif %}
       {% if c.reasons %}<div class="why {% if c.health == 'red' %}red{% endif %}">{{ c.reasons.0 }}{% if c.reasons|length > 1 %} (+{{ c.reasons|length|add:-1 }} more){% endif %}</div>{% endif %}
-      <div class="next">{% if c.next %}Next: {{ c.next.title }}{% if c.next.due_date %} <span class="muted">· {{ c.next.due_date|date:"m/d" }}</span>{% endif %}{% else %}<span class="muted">No open tasks</span>{% endif %}</div>
+      <div class="next"><b>Next</b>{% if c.next %}{{ c.next.title }}{% if c.next.due_date %} <span class="muted">· {{ c.next.due_date|date:"m/d" }}</span>{% endif %}{% else %}<span class="muted">No open tasks</span>{% endif %}</div>
     </div>
     {% empty %}<div class="muted small" style="padding:6px">None</div>{% endfor %}
   </div>
@@ -54,7 +54,7 @@
   <tbody>
   {% for c in rows %}
   <tr>
-    <td><span class="health {{ c.health }}" title="{{ c.reasons|join:'; ' }}"></span></td>
+    <td><span class="hpill {{ c.health }}" title="{{ c.reasons|join:'; ' }}">{{ c.health|health_label }}</span></td>
     <td><a href="{% url 'project_detail' c.p.pk %}"><b>{{ c.p }}</b></a>{% if c.p.priority == 1 %} <span class="pill red">High</span>{% endif %}{% if c.reasons %}<div class="small {% if c.health == 'red' %}overdue{% else %}today{% endif %}">{{ c.reasons|join:"; " }}</div>{% endif %}</td>
     <td>{{ c.p.client.name|default:"" }}</td>
     <td class="nowrap">{{ c.p.get_stage_display }}</td>
@@ -68,5 +68,5 @@
 </table>
 </div>
 {% endif %}
-<p class="small muted">Dot colors: <span class="health green" style="margin:0 3px"></span>on track, <span class="health amber" style="margin:0 3px"></span>needs a look (stalled, hours running high, milestone close), <span class="health red" style="margin:0 3px"></span>overdue tasks or over the hours cap. Hover a dot for the reason.</p>
+<p class="small muted">The colored edge on each card: <span class="hpill green">On track</span> <span class="hpill amber">Needs a look</span> stalled, hours running high or a milestone close, <span class="hpill red">At risk</span> overdue tasks or over the hours cap.</p>
 {% endblock %}

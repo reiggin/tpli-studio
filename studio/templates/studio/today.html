@@ -2,26 +2,32 @@
 {% block title %}Today{% endblock %}
 {% block content %}
 <div class="top">
-  <div><h1>Today</h1><div class="muted">{{ today|date:"l, F j" }}</div></div>
-  <div class="actions"><a class="btn" href="{% url 'time_new' %}">Log time</a><a class="btn" href="{% url 'task_new' %}">New task</a><a class="btn primary" href="{% url 'project_new' %}">New project</a></div>
+  <div><div class="eyebrow">{{ today|date:"l, F j" }}</div><h1>Good {% if today_hour < 12 %}morning{% elif today_hour < 17 %}afternoon{% else %}evening{% endif %}, {{ user|first_name }}</h1></div>
+  <div class="actions"><a class="btn" href="{% url 'time_new' %}">{% icon "clock" %}Log time</a><a class="btn" href="{% url 'task_new' %}">{% icon "plus" %}New task</a><a class="btn primary" href="{% url 'project_new' %}">{% icon "plus" %}New project</a></div>
 </div>
 {% if missing_rates %}<div class="caution-banner">No hourly rate set yet for {{ missing_rates|join:", " }}. Time logged now would bill at $0. {% if user.is_staff %}<a href="/admin/studio/service/">Set the rates</a>.{% endif %}</div>{% endif %}
 {% if timer_alert %}<div class="caution-banner">{{ timer_alert }}</div>{% endif %}
 
+<div class="tiles">
+  <a class="tile {% if overdue %}red{% else %}quiet{% endif %}" href="#overdue"><span class="n">{{ overdue|length }}</span><span class="k">Overdue</span><span class="d">{% if overdue %}Past due. Start here.{% else %}Nothing past due{% endif %}</span></a>
+  <a class="tile {% if due_today %}clay{% else %}quiet{% endif %}" href="#due"><span class="n">{{ due_today|length }}</span><span class="k">Due today</span><span class="d">On your list for today</span></a>
+  <a class="tile {% if waiting_now %}blue{% else %}quiet{% endif %}" href="#waiting"><span class="n">{{ waiting_now }}</span><span class="k">Check in</span><span class="d">Waiting on others, follow up now</span></a>
+  <a class="tile {% if stalled %}amber{% else %}quiet{% endif %}" href="#stalled"><span class="n">{{ stalled|length }}</span><span class="k">Stalled</span><span class="d">No activity in {{ stall_days }}+ days</span></a>
+</div>
 <div class="grid g-main">
   <div>
-    <div class="card sec">
+    <div class="card sec" id="overdue">
       <h2>Overdue <span class="n">{{ overdue|length }}</span></h2>
       {% for t in overdue %}{% include "studio/_task_row.html" with show_project=1 %}{% empty %}<div class="muted small">Nothing overdue.</div>{% endfor %}
     </div>
-    <div class="card sec">
+    <div class="card sec" id="due">
       <h2>Due today <span class="n">{{ due_today|length }}</span></h2>
       {% for t in due_today %}{% include "studio/_task_row.html" with show_project=1 %}{% empty %}<div class="muted small">Nothing else due today.</div>{% endfor %}
       <form class="inline-form" method="post" action="{% url 'task_quick_add' %}" style="margin-top:10px">{% csrf_token %}
         {{ quick.title }}<input type="hidden" name="due_date" value="{{ today|date:'Y-m-d' }}"><input type="hidden" name="next" value="{% url 'today' %}"><button class="btn sm">Add for today</button>
       </form>
     </div>
-    <div class="card sec">
+    <div class="card sec" id="waiting">
       <h2>Waiting on others <span class="n">{{ waiting|length }}</span></h2>
       {% for t in waiting %}<div{% if not t.check_now %} style="opacity:.6"{% endif %}>{% include "studio/_task_row.html" with show_project=1 %}</div>{% empty %}<div class="muted small">Nobody owes you anything right now. Mark a task as waiting on a client, contractor or vendor and it shows here on its follow-up date.</div>{% endfor %}
     </div>
@@ -38,11 +44,11 @@
       <p class="small muted" style="margin-top:0">Every task in the current stage is done.</p>
       {% for p in ready %}
       <div class="trow"><div class="body"><a class="ttl" href="{% url 'project_detail' p.pk %}">{{ p }}</a><div class="meta">Finished {{ p.get_stage_display }}</div></div>
-        <form method="post" action="{% url 'project_stage' p.pk %}">{% csrf_token %}<input type="hidden" name="stage" value="{{ p.stage|add:1 }}"><input type="hidden" name="next" value="{% url 'today' %}"><button class="btn sm primary">Next stage</button></form></div>
+        <form method="post" action="{% url 'project_stage' p.pk %}">{% csrf_token %}<input type="hidden" name="stage" value="{{ p.stage|add:1 }}"><input type="hidden" name="next" value="{% url 'today' %}"><button class="btn sm primary">Next stage {% icon "arrow" %}</button></form></div>
       {% endfor %}
     </div>
     {% endif %}
-    <div class="card sec">
+    <div class="card sec" id="stalled">
       <h2>Stalled {{ stall_days }}+ days <span class="n">{{ stalled|length }}</span></h2>
       {% for p in stalled %}
       <div class="trow"><span class="health amber"></span><div class="body"><a class="ttl" href="{% url 'project_detail' p.pk %}">{{ p }}</a>

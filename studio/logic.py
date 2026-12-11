@@ -284,7 +284,8 @@ def today_for(user, projects):
     alert = None
     if timer and timer.elapsed_minutes() >= float(s.timer_alert_hours) * 60:
         alert = f"This timer has run over {s.timer_alert_hours} hours. Stop it if you forgot."
-    return {"today": today, "overdue": overdue, "due_today": due_today, "upcoming": upcoming,
+    return {"today": today, "today_hour": timezone.localtime().hour, "waiting_now": sum(1 for t in waiting if t.check_now),
+            "overdue": overdue, "due_today": due_today, "upcoming": upcoming,
             "waiting": waiting, "stalled": stalled, "ready": ready, "milestones": milestones,
             "leads": leads, "timer": timer, "timer_alert": alert, "stall_days": s.stall_days}
 

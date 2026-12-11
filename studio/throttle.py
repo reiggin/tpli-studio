@@ -57,6 +57,8 @@ def clear_failures(sender, request, user, **kwargs):
 
 
 class ThrottledLoginView(LoginView):
+    redirect_authenticated_user = True
+
     def post(self, request, *args, **kwargs):
         if is_locked(request, request.POST.get("username")):
             form = self.get_form()

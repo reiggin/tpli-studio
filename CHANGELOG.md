@@ -1,3 +1,7 @@
+1.0 beta8 (December 2026)
+
+- Fixed the browser tab icon missing on the Today page. The site now answers the standard /favicon.ico address too.
+
 1.0 beta7 (December 2026)
 
 - Dark mode. Turn it on or off from the menu under your name. Your choice is saved to your login, so it follows you to every computer and phone.

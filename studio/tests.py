@@ -592,3 +592,11 @@ class ThemeTests(Base):
     def test_login_page_uses_cookie(self):
         self.client.cookies["theme"] = "dark"
         self.assertContains(self.client.get("/login/"), 'data-theme="dark"')
+
+
+class IconTests(TestCase):
+    def test_root_icon_addresses_point_at_static_files(self):
+        for path, target in (("/favicon.ico", "studio/favicon.ico"), ("/apple-touch-icon.png", "studio/apple-touch-icon.png")):
+            r = self.client.get(path)
+            self.assertEqual(r.status_code, 302)
+            self.assertIn(target, r["Location"])

@@ -9,7 +9,7 @@
     <span class="seg" id="gantt-modes"><a href="#" data-mode="Day">Days</a><a href="#" data-mode="Week" class="on">Weeks</a><a href="#" data-mode="Month">Months</a></span>
   </div>
   <div class="legend"><span><i style="background:#cdb59d"></i>Phase</span><span><i style="background:#6b4f3a"></i>Milestone</span><span><i style="background:#e9e2da"></i>Task due date</span><span><i style="background:#cfe3d4"></i>Done</span></div>
-  <p class="small muted" style="margin:0 0 8px">Drag a bar to move it. Drag a phase's end to change how long it runs. Changes save as you drop them.</p>
+  <p class="small muted" style="margin:0 0 8px">Drag a bar to move it, or drag a phase's end to change how long it runs. Changes save as you drop them. On a phone, or for exact dates, use Edit in the lists below.</p>
   <div class="gantt-wrap"><div id="gantt"></div></div>
   <div id="gantt-empty" class="empty" hidden>Nothing to show yet. Add a phase or a milestone below, or give tasks due dates.</div>
   <div id="gantt-msg" class="small" style="margin-top:6px"></div>
@@ -22,7 +22,7 @@
     </form>
     <table style="margin-top:10px"><tbody>
       {% for ph in phases %}<tr><td>{{ ph.name }}</td><td class="nowrap">{{ ph.start|date:"m/d" }} to {{ ph.end|date:"m/d" }}</td>
-        <td><form method="post" action="{% url 'phase_delete' project.pk ph.pk %}" data-confirm="Delete this phase?">{% csrf_token %}<button class="link-btn">Delete</button></form></td></tr>
+        <td class="nowrap"><a class="small" href="{% url 'phase_edit' project.pk ph.pk %}">Edit</a> · <form method="post" action="{% url 'phase_delete' project.pk ph.pk %}" data-confirm="Delete this phase?" style="display:inline">{% csrf_token %}<button class="link-btn">Delete</button></form></td></tr>
       {% empty %}<tr><td class="muted small">No phases. Try Design, Procurement and Install.</td></tr>{% endfor %}
     </tbody></table>
   </div>
@@ -33,7 +33,7 @@
     </form>
     <table style="margin-top:10px"><tbody>
       {% for m in milestones %}<tr><td>{% if m.done %}<s>{{ m.name }}</s>{% else %}&#9670; {{ m.name }}{% endif %}</td><td class="nowrap">{{ m.date|date:"D m/d" }}</td>
-        <td class="nowrap"><form method="post" action="{% url 'milestone_toggle' project.pk m.pk %}" style="display:inline">{% csrf_token %}<button class="link-btn">{% if m.done %}Not done{% else %}Done{% endif %}</button></form>
+        <td class="nowrap"><a class="small" href="{% url 'milestone_edit' project.pk m.pk %}">Edit</a> · <form method="post" action="{% url 'milestone_toggle' project.pk m.pk %}" style="display:inline">{% csrf_token %}<button class="link-btn">{% if m.done %}Not done{% else %}Done{% endif %}</button></form>
         · <form method="post" action="{% url 'milestone_delete' project.pk m.pk %}" style="display:inline" data-confirm="Delete this milestone?">{% csrf_token %}<button class="link-btn">Delete</button></form></td></tr>
       {% empty %}<tr><td class="muted small">No milestones. Try design presentation, final presentation and install day.</td></tr>{% endfor %}
     </tbody></table>

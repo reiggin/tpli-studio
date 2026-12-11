@@ -1,3 +1,15 @@
+1.0 beta4 (December 2026)
+
+Phones get everything the desktop has.
+
+- The phone menu now holds My day, the month calendar and your name menu (Settings, Admin, What's new, Sign out).
+- Tables (project list, time, billing, leads, contacts, CSV column matching) turn into cards on a phone.
+- Project tabs and filter switches scroll sideways instead of wrapping.
+- Project pages on a phone have a stage picker with the stage names.
+- Task buttons sit under the task name, and checkboxes and calendar days are bigger to tap.
+- Phases and milestones have an Edit page, so dates can be changed without dragging the chart.
+- Billing no longer runs off the side of the screen.
+
 1.0 beta3 (December 2026)
 
 - Contacts: Import from CSV. Choose a file, check how each column matches a Studio field (Studio guesses from the

@@ -543,3 +543,25 @@ class CalendarTests(Base):
         self.assertContains(r, 'id="usermenu"')
         self.assertContains(r, "Sign out")
         self.assertContains(r, "favicon.svg")
+
+
+class PhoneParityTests(Base):
+    def test_phase_and_milestone_edit_without_drag(self):
+        p = self.make_project()
+        from .models import Phase
+        ph = Phase.objects.create(project=p, name="Design", start="2026-12-01", end="2026-12-20")
+        m = Milestone.objects.create(project=p, name="Install", date="2026-12-10")
+        self.client.force_login(self.amy)
+        self.assertContains(self.client.get(reverse("project_schedule", args=[p.pk])), reverse("phase_edit", args=[p.pk, ph.pk]))
+        self.client.post(reverse("phase_edit", args=[p.pk, ph.pk]), {"name": "Design", "start": "2026-12-02", "end": "2026-12-28"})
+        ph.refresh_from_db()
+        self.assertEqual(str(ph.end), "2026-12-28")
+        self.client.post(reverse("milestone_edit", args=[p.pk, m.pk]), {"name": "Install day", "date": "2026-12-12"})
+        m.refresh_from_db()
+        self.assertEqual((m.name, str(m.date)), ("Install day", "2026-12-12"))
+
+    def test_project_page_has_stage_picker(self):
+        p = self.make_project()
+        self.client.force_login(self.amy)
+        r = self.client.get(reverse("project_detail", args=[p.pk]))
+        self.assertContains(r, 'id="stage-pick"')

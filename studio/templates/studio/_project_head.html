@@ -23,6 +23,11 @@
     <a class="btn" href="{% url 'project_edit' project.pk %}">Edit</a>
   </div>
 </div>
+<form class="stage-pick only-mobile" method="post" action="{% url 'project_stage' project.pk %}">{% csrf_token %}
+  <label for="stage-pick">Stage {{ project.stage }} of 11</label>
+  <div class="inline-form"><select class="input" id="stage-pick" name="stage">{% for value, label in stages %}<option value="{{ value }}" {% if value == project.stage %}selected{% endif %}>{{ value }}. {{ label }}</option>{% endfor %}</select>
+  <input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn">Move</button></div>
+</form>
 <div class="stagetrack">
 <div class="groups" aria-hidden="true"><span style="flex:5">Win the client</span><span style="flex:3">Design</span><span style="flex:2">Deliver</span><span style="flex:1">Close</span></div>
 <div class="stagebar" aria-label="Stages">

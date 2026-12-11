@@ -18,16 +18,16 @@
 </div>
 <div class="card tbl-wrap">
   <div class="top" style="margin-bottom:6px"><h2 style="margin:0">{% if can_money %}All time{% else %}Your time{% endif %}</h2><a class="btn sm" href="{% url 'time_new' %}?project={{ project.pk }}">Log time</a></div>
-  <table>
+  <table class="stack">
     <thead><tr><th>Date</th><th>Person</th><th>Fee line</th><th>Note</th><th class="num">Time</th>{% if can_money %}<th class="num">Rate</th><th class="num">Amount</th>{% endif %}<th>Status</th><th></th></tr></thead>
     <tbody>
     {% for e in entries %}
     <tr>
-      <td class="nowrap">{{ e.date|date:"m/d/Y" }}</td><td>{{ e.user|first_name }}</td><td>{{ e.fee_line.label|default:"" }}</td>
-      <td>{{ e.note }}{% if e.task %}<div class="small muted">{{ e.task }}</div>{% endif %}</td>
-      <td class="num">{% if e.running %}<span class="pill amber">running</span>{% else %}{{ e.minutes|hm }}{% endif %}</td>
-      {% if can_money %}<td class="num">{% if e.billable %}{{ e.rate|usd }}{% else %}<span class="muted">non-billable</span>{% endif %}</td><td class="num">{% if e.billable %}{{ e.amount|usd }}{% endif %}</td>{% endif %}
-      <td>{% if e.status == 'billed' %}<span class="pill green">Billed {{ e.invoice_ref }}</span>{% elif e.status == 'approved' %}<span class="pill brand">Approved</span>{% else %}<span class="muted small">Unbilled</span>{% endif %}</td>
+      <td class="nowrap stack-title">{{ e.date|date:"m/d/Y" }}</td><td data-label="Person">{{ e.user|first_name }}</td><td data-label="Fee line">{{ e.fee_line.label|default:"" }}</td>
+      <td data-label="Note">{{ e.note }}{% if e.task %}<div class="small muted">{{ e.task }}</div>{% endif %}</td>
+      <td class="num" data-label="Time">{% if e.running %}<span class="pill amber">running</span>{% else %}{{ e.minutes|hm }}{% endif %}</td>
+      {% if can_money %}<td class="num" data-label="Rate">{% if e.billable %}{{ e.rate|usd }}{% else %}<span class="muted">non-billable</span>{% endif %}</td><td class="num" data-label="Amount">{% if e.billable %}{{ e.amount|usd }}{% endif %}</td>{% endif %}
+      <td data-label="Status">{% if e.status == 'billed' %}<span class="pill green">Billed {{ e.invoice_ref }}</span>{% elif e.status == 'approved' %}<span class="pill brand">Approved</span>{% else %}<span class="muted small">Unbilled</span>{% endif %}</td>
       <td>{% if not e.locked and not e.running %}<a class="small" href="{% url 'time_edit' e.pk %}?next={{ request.get_full_path|urlencode }}">Edit</a>{% endif %}</td>
     </tr>
     {% empty %}<tr><td colspan="9" class="empty">No time logged yet.</td></tr>{% endfor %}

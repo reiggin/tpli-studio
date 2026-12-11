@@ -5,16 +5,16 @@
 <div class="filters"><span class="seg"><a class="{% if show == 'open' %}on{% endif %}" href="?show=open">Open</a><a class="{% if show == 'all' %}on{% endif %}" href="?show=all">All</a></span>
   <span class="small muted">New website inquiries land here from the intake form.</span></div>
 <div class="card tbl-wrap">
-<table>
+<table class="stack">
   <thead><tr><th>Name</th><th>Status</th><th>Source</th><th>Project</th><th>Follow up</th><th>Owner</th><th>Received</th></tr></thead>
   <tbody>
   {% for l in leads %}
   <tr>
-    <td><a href="{% url 'lead_detail' l.pk %}"><b>{{ l }}</b></a>{% if l.phone %}<div class="small"><a href="tel:{{ l.phone }}">{{ l.phone }}</a></div>{% endif %}</td>
-    <td>{% if l.status == 'converted' %}<a class="pill green" href="{% url 'project_detail' l.project_id %}">Project</a>{% elif l.status == 'closed' %}<span class="pill">Closed</span>{% elif l.status == 'new' %}<span class="pill amber">New</span>{% else %}<span class="pill brand">{{ l.get_status_display }}</span>{% endif %}</td>
-    <td>{{ l.get_source_display }}</td><td>{{ l.project_type }}</td>
-    <td class="nowrap">{% if l.follow_up_date %}<span class="{% if l.is_open and l.follow_up_date < today %}overdue{% elif l.is_open and l.follow_up_date == today %}today{% endif %}">{{ l.follow_up_date|date:"m/d" }}</span>{% endif %}</td>
-    <td>{{ l.owner|first_name }}</td><td class="nowrap">{{ l.created_at|date:"m/d/Y" }}</td>
+    <td class="stack-title"><a href="{% url 'lead_detail' l.pk %}"><b>{{ l }}</b></a>{% if l.phone %}<div class="small"><a href="tel:{{ l.phone }}">{{ l.phone }}</a></div>{% endif %}</td>
+    <td data-label="Status">{% if l.status == 'converted' %}<a class="pill green" href="{% url 'project_detail' l.project_id %}">Project</a>{% elif l.status == 'closed' %}<span class="pill">Closed</span>{% elif l.status == 'new' %}<span class="pill amber">New</span>{% else %}<span class="pill brand">{{ l.get_status_display }}</span>{% endif %}</td>
+    <td data-label="Source">{{ l.get_source_display }}</td><td data-label="Project">{{ l.project_type }}</td>
+    <td class="nowrap" data-label="Follow up">{% if l.follow_up_date %}<span class="{% if l.is_open and l.follow_up_date < today %}overdue{% elif l.is_open and l.follow_up_date == today %}today{% endif %}">{{ l.follow_up_date|date:"m/d" }}</span>{% endif %}</td>
+    <td data-label="Owner">{{ l.owner|first_name }}</td><td class="nowrap" data-label="Received">{{ l.created_at|date:"m/d/Y" }}</td>
   </tr>
   {% empty %}<tr><td colspan="7" class="empty">No leads here.</td></tr>{% endfor %}
   </tbody>

@@ -49,19 +49,19 @@
 </div>
 {% else %}
 <div class="card tbl-wrap">
-<table>
+<table class="stack">
   <thead><tr><th></th><th>Project</th><th>Client</th><th>Stage</th><th>Next task</th><th>Due</th><th>Hours</th><th>Lead</th></tr></thead>
   <tbody>
   {% for c in rows %}
   <tr>
-    <td><span class="hpill {{ c.health }}" title="{{ c.reasons|join:'; ' }}">{{ c.health|health_label }}</span></td>
-    <td><a href="{% url 'project_detail' c.p.pk %}"><b>{{ c.p }}</b></a>{% if c.p.priority == 1 %} <span class="pill red">High</span>{% endif %}{% if c.reasons %}<div class="small {% if c.health == 'red' %}overdue{% else %}today{% endif %}">{{ c.reasons|join:"; " }}</div>{% endif %}</td>
-    <td>{{ c.p.client.name|default:"" }}</td>
-    <td class="nowrap">{{ c.p.get_stage_display }}</td>
-    <td>{{ c.next.title|default:"" }}</td>
-    <td class="nowrap">{{ c.next.due_date|date:"m/d"|default:"" }}</td>
-    <td class="nowrap">{% if c.budget.estimate %}<span class="meter {% if c.budget.percent >= 90 %}red{% elif c.budget.percent >= 75 %}amber{% endif %}"><i style="width:{{ c.budget.bar }}%"></i></span>{{ c.budget.percent }}%{% else %}{{ c.budget.hours|hrs }}{% endif %}</td>
-    <td>{{ c.p.lead_designer|first_name }}</td>
+    <td class="stack-tag"><span class="hpill {{ c.health }}" title="{{ c.reasons|join:'; ' }}">{{ c.health|health_label }}</span></td>
+    <td class="stack-title"><a href="{% url 'project_detail' c.p.pk %}"><b>{{ c.p }}</b></a>{% if c.p.priority == 1 %} <span class="pill red">High</span>{% endif %}{% if c.reasons %}<div class="small {% if c.health == 'red' %}overdue{% else %}today{% endif %}">{{ c.reasons|join:"; " }}</div>{% endif %}</td>
+    <td data-label="Client">{{ c.p.client.name|default:"" }}</td>
+    <td class="nowrap" data-label="Stage">{{ c.p.get_stage_display }}</td>
+    <td data-label="Next task">{{ c.next.title|default:"" }}</td>
+    <td class="nowrap" data-label="Due">{{ c.next.due_date|date:"m/d"|default:"" }}</td>
+    <td class="nowrap" data-label="Hours">{% if c.budget.estimate %}<span class="meter {% if c.budget.percent >= 90 %}red{% elif c.budget.percent >= 75 %}amber{% endif %}"><i style="width:{{ c.budget.bar }}%"></i></span>{{ c.budget.percent }}%{% else %}{{ c.budget.hours|hrs }}{% endif %}</td>
+    <td data-label="Lead">{{ c.p.lead_designer|first_name }}</td>
   </tr>
   {% empty %}<tr><td colspan="8" class="empty">No projects match.</td></tr>{% endfor %}
   </tbody>

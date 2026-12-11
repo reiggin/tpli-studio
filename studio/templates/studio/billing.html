@@ -32,13 +32,13 @@
         <span class="muted small" style="font-weight:400">{{ g.line.label|default:"No fee line" }}</span></h2>
       <div class="nowrap"><b>{{ g.hours|hrs }} hrs · {{ g.amount|usd }}</b> <a class="btn sm" href="{% url 'billing_summary' %}?project={{ g.project.pk }}&status={{ status }}" target="_blank">Invoice summary</a></div>
     </div>
-    <table>
+    <table class="stack bill">
       <tbody>
       {% for e in g.entries %}
-      <tr><td style="width:28px"><input type="checkbox" class="check row" name="ids" value="{{ e.pk }}"></td>
-        <td class="nowrap">{{ e.date|date:"m/d" }}</td><td>{{ e.user|first_name }}</td>
-        <td>{% if e.note %}{{ e.note }}{% else %}<span class="muted">No note. Add one so the invoice makes sense.</span>{% endif %}</td>
-        <td class="num">{{ e.minutes|hm }}</td><td class="num">{{ e.rate|usd }}</td><td class="num">{{ e.amount|usd }}</td>
+      <tr><td class="pick" style="width:28px"><input type="checkbox" class="check row" name="ids" value="{{ e.pk }}"></td>
+        <td class="nowrap stack-title">{{ e.date|date:"m/d" }}</td><td data-label="Person">{{ e.user|first_name }}</td>
+        <td data-label="Note">{% if e.note %}{{ e.note }}{% else %}<span class="muted">No note. Add one so the invoice makes sense.</span>{% endif %}</td>
+        <td class="num" data-label="Time">{{ e.minutes|hm }}</td><td class="num" data-label="Rate">{{ e.rate|usd }}</td><td class="num" data-label="Amount">{{ e.amount|usd }}</td>
         <td><a class="small" href="{% url 'time_edit' e.pk %}?next={{ request.get_full_path|urlencode }}">Edit</a></td></tr>
       {% endfor %}
       </tbody>

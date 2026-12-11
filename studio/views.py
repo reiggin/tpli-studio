@@ -238,6 +238,33 @@ def phase_add(request, pk):
 
 
 @login_required
+def phase_edit(request, pk, phase_id):
+    """Change a phase's name or dates without dragging (phones, or exact dates)."""
+    project = get_project(request, pk)
+    ph = get_object_or_404(Phase, pk=phase_id, project=project)
+    form = PhaseForm(request.POST or None, instance=ph)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        project.touch()
+        return redirect("project_schedule", pk=pk)
+    return render(request, "studio/form.html", {"form": form, "title": f"Phase: {ph.name}", "submit": "Save",
+                                                "cancel": reverse("project_schedule", args=[pk])})
+
+
+@login_required
+def milestone_edit(request, pk, milestone_id):
+    project = get_project(request, pk)
+    m = get_object_or_404(Milestone, pk=milestone_id, project=project)
+    form = MilestoneForm(request.POST or None, instance=m)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        project.touch()
+        return redirect("project_schedule", pk=pk)
+    return render(request, "studio/form.html", {"form": form, "title": f"Milestone: {m.name}", "submit": "Save",
+                                                "cancel": reverse("project_schedule", args=[pk])})
+
+
+@login_required
 @require_POST
 def phase_delete(request, pk, phase_id):
     project = get_project(request, pk)

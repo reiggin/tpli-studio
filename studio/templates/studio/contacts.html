@@ -8,12 +8,12 @@
   <select class="input" name="kind" onchange="this.form.submit()"><option value="">Everyone</option>{% for v, l in kinds %}<option value="{{ v }}" {% if v == kind %}selected{% endif %}>{{ l }}s</option>{% endfor %}</select>
   <button class="btn">Search</button>
 </form>
-<div class="card tbl-wrap"><table>
+<div class="card tbl-wrap"><table class="stack">
   <thead><tr><th>Name</th><th>Type</th><th>Phone</th><th>Email</th><th>Birthday</th><th>Newsletter</th></tr></thead>
   <tbody>{% for c in contacts %}
-  <tr><td><a href="{% url 'contact_detail' c.pk %}"><b>{{ c.name }}</b></a>{% if c.company %}<div class="small muted">{{ c.company }}</div>{% endif %}</td>
-    <td>{{ c.get_kind_display }}</td><td>{% if c.phone %}<a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}</td>
-    <td>{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</td><td class="nowrap">{{ c.birthday_display }}</td><td>{% if c.newsletter_opt_in %}Yes{% endif %}</td></tr>
+  <tr><td class="stack-title"><a href="{% url 'contact_detail' c.pk %}"><b>{{ c.name }}</b></a>{% if c.company %}<div class="small muted">{{ c.company }}</div>{% endif %}</td>
+    <td data-label="Type">{{ c.get_kind_display }}</td><td data-label="Phone">{% if c.phone %}<a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}</td>
+    <td data-label="Email">{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</td><td class="nowrap" data-label="Birthday">{{ c.birthday_display }}</td><td data-label="Newsletter">{% if c.newsletter_opt_in %}Yes{% endif %}</td></tr>
   {% empty %}<tr><td colspan="6" class="empty">No contacts found.</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endblock %}

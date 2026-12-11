@@ -32,14 +32,14 @@
   <h2>Match each column to a Studio field</h2>
   <p class="muted" style="margin-top:0"><b>{{ file }}</b> has {{ total }} contact{{ total|pluralize }}. Studio guessed the matches from the column names. Check each one, and pick <b>Skip</b> for anything you don't need.</p>
   {% for e in errors %}<div class="msg error">{{ e }}</div>{% endfor %}
-  <div class="tbl-wrap"><table class="map">
+  <div class="tbl-wrap"><table class="map stack">
     <thead><tr><th>Column in your file</th><th>Example values</th><th style="width:300px">Goes into</th></tr></thead>
     <tbody>
     {% for c in columns %}
     <tr class="{% if c.guess %}matched{% endif %}">
-      <td><b>{{ c.header }}</b></td>
-      <td class="muted small">{% for s in c.samples %}{{ s|truncatechars:40 }}{% if not forloop.last %}<br>{% endif %}{% empty %}<i>empty</i>{% endfor %}</td>
-      <td><select class="input" name="col{{ c.i }}" aria-label="Field for {{ c.header }}">
+      <td class="stack-title"><b>{{ c.header }}</b></td>
+      <td class="muted small" data-label="Example values">{% for s in c.samples %}{{ s|truncatechars:40 }}{% if not forloop.last %}<br>{% endif %}{% empty %}<i>empty</i>{% endfor %}</td>
+      <td data-label="Goes into"><select class="input" name="col{{ c.i }}" aria-label="Field for {{ c.header }}">
         {% for key, label in fields %}<option value="{{ key }}" {% if key == c.guess %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></td>
     </tr>

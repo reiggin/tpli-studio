@@ -8,7 +8,7 @@
   <link rel="icon" href="{% static 'studio/favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'studio/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="{% static 'studio/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="{% if theme == 'dark' %}#16120f{% else %}#596f7a{% endif %}">
+  <meta name="theme-color" content="{% if theme == 'dark' %}#182024{% else %}#596f7a{% endif %}">
   <link rel="stylesheet" href="{% static 'studio/app.css' %}">
   {% block head %}{% endblock %}
   <script src="{% static 'studio/htmx.min.js' %}" defer></script>
@@ -98,7 +98,7 @@ document.addEventListener('submit', function(e){
     var dark = document.documentElement.getAttribute('data-theme') !== 'dark', theme = dark ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
     b.setAttribute('aria-checked', dark ? 'true' : 'false');
-    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#16120f' : '#596f7a';
+    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#182024' : '#596f7a';
     var f = b.form, fd = new FormData(f); fd.set('theme', theme);
     f.querySelector('[name=theme]').value = dark ? 'light' : 'dark';
     fetch(f.action, {method:'POST', body:fd, credentials:'same-origin', headers:{'X-Requested-With':'fetch'}}).catch(function(){});

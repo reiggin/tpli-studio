@@ -1,3 +1,9 @@
+1.0 beta9 (December 2026)
+
+- New colors from The Plumb Line brand: slate for buttons and the current item, blush for highlights, linen for the page background and mist for quiet fills. Dark mode now uses deep slate instead of brown.
+- Calendar dots: project is slate, birthday is blush, holiday is mist.
+- Every text color passes the readability (contrast) standard on its background.
+
 1.0 beta8 (December 2026)
 
 - Fixed the browser tab icon missing on the Today page. The site now answers the standard /favicon.ico address too.

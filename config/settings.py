@@ -152,3 +152,23 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 STUDIO_SESSION_MAX_SECONDS = int(float(os.environ.get("STUDIO_SESSION_MAX_HOURS", "12")) * 3600)
 
 FIRM_NAME = "The Plumb Line Interiors"
+
+# Outgoing email for newsletters and announcements. Any SMTP service works (Amazon SES, Postmark, Brevo, Mailgun...).
+# With no EMAIL_HOST, nothing can be sent; during development messages print to the console instead.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", EMAIL_PORT == 587)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+EMAIL_TIMEOUT = 30
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "").strip()
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+elif DEBUG:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+# Most SMTP services cap how fast you may send. Stay under yours.
+EMAIL_RATE_PER_MINUTE = max(1, int(os.environ.get("EMAIL_RATE_PER_MINUTE", "60")))
+EMAIL_CONFIGURED = bool(EMAIL_HOST and DEFAULT_FROM_EMAIL) or (DEBUG and not EMAIL_HOST)

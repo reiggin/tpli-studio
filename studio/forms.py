@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
-from .models import (Contact, FeeLine, Installment, Lead, Milestone, Note, Phase, Project, ProjectTemplate, Stage,
+from .models import (Campaign, Contact, FeeLine, Installment, Lead, Milestone, Note, Phase, Project, ProjectTemplate, Stage,
                      Task, TimeEntry)
 
 
@@ -315,3 +315,45 @@ class ContactForm(StyledMixin, forms.ModelForm):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._style()
+
+
+class CampaignForm(StyledMixin, forms.ModelForm):
+    kinds_pick = forms.MultipleChoiceField(
+        choices=Contact.Kind.choices, required=False, widget=forms.CheckboxSelectMultiple, label="Contact types",
+        help_text="Leave all unchecked to include every type.")
+    hero_upload = forms.ImageField(required=False, label="Main picture",
+                                   help_text="Optional. Wide photos look best. We shrink it to email size.")
+    hero_remove = forms.BooleanField(required=False, label="Remove the main picture")
+
+    class Meta:
+        model = Campaign
+        fields = ["name", "subject", "preheader", "headline", "intro", "button_label", "button_url", "signoff",
+                  "subscribers_only"]
+        labels = {"intro": "Message", "button_label": "Button words", "button_url": "Button link",
+                  "subscribers_only": "Only people signed up for the newsletter", "preheader": "Preview line"}
+        widgets = {"intro": forms.Textarea(attrs={"rows": 7}), "signoff": forms.Textarea(attrs={"rows": 2}),
+                   "button_url": forms.URLInput(attrs={"placeholder": "https://"})}
+        help_texts = {"intro": "Blank lines start a new paragraph. **bold**, *italic*, [words](https://link) and "
+                               "{first_name} all work.",
+                      "button_label": "Optional, e.g. See the project. Needs a link too."}
+
+    def __init__(self, *a, **kw):
+        kw.setdefault("label_suffix", "")
+        super().__init__(*a, **kw)
+        self.fields["subject"].required = True
+        if self.instance and self.instance.pk:
+            self.fields["kinds_pick"].initial = self.instance.kind_list
+        self._style()
+
+    def clean(self):
+        data = super().clean()
+        if bool(data.get("button_label")) != bool(data.get("button_url")):
+            raise ValidationError("A button needs both its words and its link, or neither.")
+        return data
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        obj.kinds = ",".join(self.cleaned_data.get("kinds_pick") or [])
+        if commit:
+            obj.save()
+        return obj

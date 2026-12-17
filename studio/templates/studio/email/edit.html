@@ -1,0 +1,78 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}Edit {{ c.name }}{% endblock %}
+{% block content %}
+<div class="top"><div><div class="eyebrow"><a href="{% url 'email_home' %}" data-back="email">Email</a> · {{ c.get_layout_display }}</div><h1>{{ c.name }}</h1></div>
+  <div class="actions"><a class="btn" href="{% url 'campaign_detail' c.pk %}">{% icon "eye" %}Preview and send</a></div></div>
+
+<form method="post" enctype="multipart/form-data" class="email-edit">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="grid g-main">
+  <div>
+    <div class="card">
+      <h2>The email</h2>
+      <div class="field">{{ form.subject.label_tag }}{{ form.subject }}{% if form.subject.help_text %}<div class="help">{{ form.subject.help_text }}</div>{% endif %}{{ form.subject.errors }}</div>
+      <div class="field">{{ form.preheader.label_tag }}{{ form.preheader }}{% if form.preheader.help_text %}<div class="help">{{ form.preheader.help_text }}</div>{% endif %}{{ form.preheader.errors }}</div>
+      <div class="field">{{ form.headline.label_tag }}{{ form.headline }}{% if form.headline.help_text %}<div class="help">{{ form.headline.help_text }}</div>{% endif %}{{ form.headline.errors }}</div>
+      <div class="field">{{ form.hero_upload.label_tag }}
+        {% if c.hero_image %}<div class="img-now"><img src="/e/img/{{ c.hero_image.token }}" alt=""><label class="small">{{ form.hero_remove }} Remove</label></div>{% endif %}
+        {{ form.hero_upload }}<div class="help">{{ form.hero_upload.help_text }}</div>{{ form.hero_upload.errors }}</div>
+      <div class="field">{{ form.intro.label_tag }}{{ form.intro }}<div class="help">{{ form.intro.help_text }}</div>{{ form.intro.errors }}</div>
+      <div class="form-grid">
+        <div class="field">{{ form.button_label.label_tag }}{{ form.button_label }}<div class="help">{{ form.button_label.help_text }}</div></div>
+        <div class="field">{{ form.button_url.label_tag }}{{ form.button_url }}{{ form.button_url.errors }}</div>
+      </div>
+    </div>
+
+    {% if c.layout == 'newsletter' %}
+    {% for s in slots %}
+    <div class="card section-slot" data-slot="{{ s.i }}" {% if s.hidden %}hidden{% endif %}>
+      <div class="slot-head"><h2>Section {{ forloop.counter }}</h2>
+        <label class="small muted"><input type="checkbox" class="check" name="s{{ s.i }}-delete"> Remove this section</label></div>
+      <div class="field"><label for="s{{ s.i }}-title">Title</label><input class="input" id="s{{ s.i }}-title" name="s{{ s.i }}-title" value="{{ s.title|default:'' }}"></div>
+      <div class="field"><label for="s{{ s.i }}-image">Picture</label>
+        {% if s.image_url %}<div class="img-now"><img src="{{ s.image_url }}" alt=""><label class="small"><input type="checkbox" class="check" name="s{{ s.i }}-image_remove"> Remove</label></div>{% endif %}
+        <input class="input" type="file" accept="image/*" id="s{{ s.i }}-image" name="s{{ s.i }}-image"></div>
+      <div class="field"><label for="s{{ s.i }}-body">Text</label><textarea class="input" rows="5" id="s{{ s.i }}-body" name="s{{ s.i }}-body">{{ s.body|default:'' }}</textarea></div>
+      <div class="form-grid">
+        <div class="field"><label for="s{{ s.i }}-bl">Link words</label><input class="input" id="s{{ s.i }}-bl" name="s{{ s.i }}-button_label" value="{{ s.button_label|default:'' }}" placeholder="Read more"></div>
+        <div class="field"><label for="s{{ s.i }}-bu">Link</label><input class="input" id="s{{ s.i }}-bu" name="s{{ s.i }}-button_url" value="{{ s.button_url|default:'' }}" placeholder="https://"></div>
+      </div>
+    </div>
+    {% endfor %}
+    <button type="button" class="btn add-slot">{% icon "plus" %}Add a section</button>
+    {% endif %}
+
+    <div class="card"><div class="field">{{ form.signoff.label_tag }}{{ form.signoff }}</div></div>
+  </div>
+
+  <div>
+    <div class="card sticky-side">
+      <h2>Who gets it</h2>
+      <div class="field inline">{{ form.subscribers_only }}{{ form.subscribers_only.label_tag }}</div>
+      <div class="help" style="margin:-8px 0 14px">Turn this off for announcements every client should see. Anyone who unsubscribed is always left out.</div>
+      <div class="field"><label>Contact types</label>
+        <div class="kind-picks">{% for opt in form.kinds_pick %}<label>{{ opt.tag }} {{ opt.choice_label }}</label>{% endfor %}</div>
+        <div class="help">{{ form.kinds_pick.help_text }}</div></div>
+      <div class="field">{{ form.name.label_tag }}{{ form.name }}<div class="help">{{ form.name.help_text }}</div>{{ form.name.errors }}</div>
+      <button class="btn primary" name="done" value="1">Save and preview</button>
+      <button class="btn">Save</button>
+      <p class="help" style="margin-top:12px">Every email ends with your mailing address and an unsubscribe link. You don't need to add them.</p>
+    </div>
+  </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var add = document.querySelector('.add-slot'); if(!add) return;
+  function refresh(){ add.hidden = !document.querySelector('.section-slot[hidden]'); }
+  add.addEventListener('click', function(){
+    var next = document.querySelector('.section-slot[hidden]');
+    if (next) { next.hidden = false; next.querySelector('input').focus(); }
+    refresh();
+  });
+  refresh();
+})();
+</script>
+{% endblock %}

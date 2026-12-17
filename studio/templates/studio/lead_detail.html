@@ -1,6 +1,7 @@
 {% extends "studio/base.html" %}{% load studio_tags %}
 {% block title %}{{ lead }}{% endblock %}
 {% block content %}
+<a class="backlink" href="{% url 'leads' %}" data-back="leads">{% icon "back" %}Back to leads</a>
 <div class="top">
   <div><h1>{{ lead }}</h1><div class="muted">{{ lead.get_source_display }} · received {{ lead.created_at|date:"m/d/Y" }} · {{ lead.get_status_display }}</div></div>
   <div class="actions">

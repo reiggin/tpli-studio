@@ -1,6 +1,7 @@
 {% extends "studio/base.html" %}{% load studio_tags %}
 {% block title %}Leads{% endblock %}
 {% block content %}
+<div data-list="leads" hidden></div>
 <div class="top"><h1>Leads</h1><div class="actions"><a class="btn primary" href="{% url 'lead_new' %}">New lead</a></div></div>
 <div class="filters"><span class="seg"><a class="{% if show == 'open' %}on{% endif %}" href="?show=open">Open</a><a class="{% if show == 'all' %}on{% endif %}" href="?show=all">All</a></span>
   <span class="small muted">New website inquiries land here from the intake form.</span></div>

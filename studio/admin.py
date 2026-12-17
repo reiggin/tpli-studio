@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 
-from .models import (Contact, FeeLine, FirmSettings, Installment, Lead, Milestone, Note, Phase, PersonRate, Profile,
+from .models import (Campaign, Contact, Suppression, FeeLine, FirmSettings, Installment, Lead, Milestone, Note, Phase, PersonRate, Profile,
                      Project, ProjectTemplate, Service, StageLog, Task, TemplateFeeLine, TemplateTask, TimeEntry)
 
 User = get_user_model()
@@ -37,6 +37,13 @@ class StudioUserAdmin(UserAdmin):
 
 @admin.register(FirmSettings)
 class FirmSettingsAdmin(admin.ModelAdmin):
+    fieldsets = [
+        ("Time and budgets", {"fields": ["rounding_minutes", "stall_days", "timer_alert_hours",
+                                         "budget_warn_percent", "budget_alert_percent"]}),
+        ("Email and newsletters", {"fields": ["email_from_name", "email_from_address", "email_reply_to",
+                                              "mailing_address"]}),
+    ]
+
     def has_add_permission(self, request):
         return not FirmSettings.objects.exists()
 
@@ -108,3 +115,18 @@ admin.site.register(Note, list_display=["created_at", "project", "kind", "author
 admin.site.register(Phase)
 admin.site.register(Installment)
 admin.site.register(StageLog, list_display=["project", "stage", "entered_at", "left_at"])
+
+
+@admin.register(Suppression)
+class SuppressionAdmin(admin.ModelAdmin):
+    """The do-not-email list. Delete a row only if that person asks to get newsletters again."""
+    list_display = ["email", "reason", "campaign", "created_at"]
+    list_filter = ["reason"]
+    search_fields = ["email"]
+
+
+@admin.register(Campaign)
+class CampaignAdmin(admin.ModelAdmin):
+    list_display = ["name", "layout", "status", "send_at", "finished_at"]
+    list_filter = ["status", "layout"]
+    readonly_fields = ["started_at", "finished_at", "created_by"]

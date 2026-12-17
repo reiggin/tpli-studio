@@ -824,17 +824,66 @@ def intake_thanks(request):
 # ---------------------------------------------------------------- contacts
 
 
-@login_required
-def contacts(request):
-    q = request.GET.get("q", "").strip()
-    kind = request.GET.get("kind", "")
+def contact_search(q, kind):
     qs = Contact.objects.all()
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(company__icontains=q) | Q(email__icontains=q) | Q(phone__icontains=q))
     if kind:
         qs = qs.filter(kind=kind)
-    return render(request, "studio/contacts.html", {"contacts": qs[:500], "q": q, "kind": kind,
+    return qs
+
+
+@login_required
+def contacts(request):
+    q = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "")
+    qs = contact_search(q, kind)
+    return render(request, "studio/contacts.html", {"contacts": qs[:500], "total": qs.count(), "q": q, "kind": kind,
                                                     "kinds": Contact.Kind.choices})
+
+
+@login_required
+@require_POST
+def contacts_bulk(request):
+    """Change many contacts at once: the ticked ones, or every contact matching the search."""
+    from .models import Suppression
+    back = request.POST.get("back", "")
+    back = back if back.startswith("/contacts/") and not back.startswith("//") else reverse("contacts")
+    if request.POST.get("scope") == "all":
+        qs = contact_search(request.POST.get("q", "").strip(), request.POST.get("kind", ""))
+    else:
+        ids = [int(i) for i in request.POST.getlist("ids") if i.isdigit()]
+        qs = Contact.objects.filter(pk__in=ids)
+    action = request.POST.get("action", "")
+    n = qs.count()
+    if not n:
+        messages.error(request, "Tick at least one contact first.")
+        return redirect(back)
+    if action == "newsletter_on":
+        blocked = set(Suppression.objects.values_list("email", flat=True))
+        ok = [c.pk for c in qs.only("pk", "email") if c.email and c.email.strip().lower() not in blocked]
+        done = Contact.objects.filter(pk__in=ok).update(newsletter_opt_in=True)
+        msg = f"Signed up {done} for the newsletter."
+        if n - done:
+            msg += f" Left out {n - done}: no email address, or they unsubscribed before."
+        messages.success(request, msg)
+    elif action == "newsletter_off":
+        messages.success(request, f"Took {qs.update(newsletter_opt_in=False)} off the newsletter.")
+    elif action.startswith("kind:") and action[5:] in Contact.Kind.values:
+        label = Contact.Kind(action[5:]).label
+        messages.success(request, f"Changed {qs.update(kind=action[5:])} to {label}.")
+    elif action == "delete":
+        owner_or_admin(request)
+        busy = qs.filter(client_projects__isnull=False).distinct()
+        kept = busy.count()
+        qs.exclude(pk__in=busy.values("pk")).delete()
+        msg = f"Deleted {n - kept}."
+        if kept:
+            msg += f" Kept {kept} who are the client on a project."
+        messages.success(request, msg)
+    else:
+        messages.error(request, "Pick what to change.")
+    return redirect(back)
 
 
 @login_required
@@ -860,7 +909,9 @@ def contact_detail(request, pk):
     contact = get_object_or_404(Contact, pk=pk)
     vis = visible_projects(request.user)
     projects_ = vis.filter(Q(client=contact) | Q(contacts=contact)).distinct()
-    return render(request, "studio/contact_detail.html", {"contact": contact, "projects": projects_})
+    from .models import Suppression
+    unsub = Suppression.objects.filter(email=contact.email.strip().lower()).first() if contact.email else None
+    return render(request, "studio/contact_detail.html", {"contact": contact, "projects": projects_, "unsub": unsub})
 
 
 @login_required

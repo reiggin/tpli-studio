@@ -1,0 +1,88 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<div class="top"><div><div class="eyebrow"><a href="{% url 'email_home' %}" data-back="email">Email</a> · {{ c.get_layout_display }}</div>
+  <h1>{{ c.name }} <span class="hpill pill {% if c.status == 'sent' %}green{% elif c.status == 'sending' or c.status == 'scheduled' %}blue{% elif c.status == 'canceled' %}red{% endif %}">{{ c.get_status_display }}</span></h1>
+  <div class="muted small">Subject: <b>{{ c.subject|default:"(none yet)" }}</b>{% if c.status == 'scheduled' %} · goes out {{ c.send_at|date:"l, F j \a\t g:i A" }}{% endif %}</div></div>
+  <div class="actions">
+    {% if c.editable %}<a class="btn primary" href="{% url 'campaign_edit' c.pk %}">{% icon "edit" %}Edit</a>{% endif %}
+    <form method="post" action="{% url 'campaign_duplicate' c.pk %}">{% csrf_token %}<button class="btn">{% icon "copy" %}Duplicate</button></form>
+    {% if c.editable %}<form method="post" action="{% url 'campaign_delete' c.pk %}" data-confirm="Delete this draft for good?">{% csrf_token %}<button class="btn danger">Delete</button></form>{% endif %}
+  </div></div>
+
+<div class="grid g-main">
+  <div>
+    <div class="card preview-card">
+      <div class="preview-bar"><span class="small muted">Preview, as {{ user.get_full_name|default:user.username }} would see it</span>
+        <span><button type="button" class="btn sm" data-w="600">Desktop</button><button type="button" class="btn sm" data-w="375">Phone</button>
+        <a class="btn sm" href="{% url 'campaign_preview' c.pk %}?text=1" target="_blank" rel="noopener">Plain text</a></span></div>
+      <div class="frame-wrap"><iframe id="pv" src="{% url 'campaign_preview' c.pk %}" title="Email preview" loading="lazy"></iframe></div>
+    </div>
+  </div>
+
+  <div>
+  {% if c.editable %}
+    <div class="card">
+      <h2>Send a test</h2>
+      <form method="post" action="{% url 'campaign_test' c.pk %}" class="row-form">{% csrf_token %}
+        <input class="input grow" type="email" name="to" value="{{ user.email }}" placeholder="you@example.com" required>
+        <button class="btn">{% icon "send" %}Send test</button></form>
+      <p class="help">See it in a real inbox before it goes to everyone. Links work; unsubscribe doesn't in a test.</p>
+    </div>
+
+    <div class="card">
+      <h2>Who gets it</h2>
+      <p style="margin:0 0 6px"><b class="big-n">{{ aud.count }}</b> {{ aud.count|pluralize:"person,people" }}</p>
+      <p class="small muted" style="margin:0 0 10px">{% if c.subscribers_only %}Newsletter subscribers{% else %}Everyone with an email{% endif %}{% if kind_labels %}, only {{ kind_labels|join:", " }}{% endif %}. Unsubscribed addresses are left out, and each address gets one copy.</p>
+      {% if aud.sample %}<div class="small muted">{% for p in aud.sample %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if aud.count > aud.sample|length %} and {{ aud.count|add:0|add:"-8" }} more{% endif %}</div>{% endif %}
+    </div>
+
+    {% if c.status == 'scheduled' %}
+    <div class="card"><h2>Scheduled</h2><p>Goes out <b>{{ c.send_at|date:"l, F j \a\t g:i A" }}</b>. The list of people is set at that moment.</p>
+      <form method="post" action="{% url 'campaign_unschedule' c.pk %}">{% csrf_token %}<button class="btn">Unschedule</button></form></div>
+    {% else %}
+    <div class="card send-card">
+      <h2>Send</h2>
+      {% if problems %}<div class="callout amber small">{% for p in problems %}<div>{{ p }}</div>{% endfor %}</div>{% endif %}
+      <form method="post" action="{% url 'campaign_send' c.pk %}">{% csrf_token %}
+        <label class="radio"><input type="radio" name="when" value="now" checked> Send now</label>
+        <label class="radio"><input type="radio" name="when" value="later"> Schedule for</label>
+        <input class="input" type="datetime-local" name="send_at" style="margin:6px 0 12px">
+        <label class="confirm"><input type="checkbox" class="check" name="confirm" value="{{ aud.count }}" required> I've sent myself a test and it's ready for {{ aud.count }} {{ aud.count|pluralize:"person,people" }}.</label>
+        <button class="btn primary" {% if problems or not aud.count %}disabled{% endif %}>{% icon "send" %}Send</button>
+      </form>
+    </div>
+    {% endif %}
+  {% else %}
+    <div id="progress" {% if c.status == 'sending' %}hx-get="{% url 'campaign_progress' c.pk %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>{% include "studio/email/_progress.html" %}</div>
+  {% endif %}
+  </div>
+</div>
+
+{% if recipients is not None %}
+<div class="card tbl-wrap">
+  <div class="filters" style="margin-bottom:10px">
+    {% for key, label in "|All,sent|Sent,opened|Opened,failed|Failed,skipped|Skipped,unsubscribed|Unsubscribed"|pairs %}
+    <a class="btn sm{% if show == key %} primary{% endif %}" href="?show={{ key }}">{{ label }}</a>{% endfor %}
+  </div>
+  <table class="stack"><thead><tr><th>Email</th><th>Name</th><th>Status</th><th>Opened</th></tr></thead><tbody>
+  {% for r in recipients %}<tr><td class="stack-title">{{ r.email }}</td><td data-label="Name">{% if r.contact_id %}<a href="{% url 'contact_detail' r.contact_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+    <td data-label="Status">{{ r.get_status_display }}{% if r.unsubscribed_at %} · <span class="muted">unsubscribed</span>{% endif %}{% if r.error %}<div class="small muted">{{ r.error }}</div>{% endif %}</td>
+    <td data-label="Opened">{% if r.opened_at %}{{ r.opened_at|date:"M j, g:i A" }}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">Nobody here.</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-w]').forEach(function(b){
+  b.addEventListener('click', function(){ document.getElementById('pv').style.width = b.dataset.w + 'px'; });
+});
+(function(){
+  var f = document.getElementById('pv'); if(!f) return;
+  function fit(){ try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch(e){} }
+  f.addEventListener('load', function(){ fit(); setTimeout(fit, 400); setTimeout(fit, 1500); });
+  document.querySelectorAll('[data-w]').forEach(function(b){ b.addEventListener('click', function(){ setTimeout(fit, 50); }); });
+})();
+</script>
+{% endblock %}

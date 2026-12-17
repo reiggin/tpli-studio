@@ -33,6 +33,7 @@
       {% if can_money %}<a href="{% url 'billing' %}" class="{% if n|slice:':7' == 'billing' %}on{% endif %}">{% icon "billing" %}<span class="lbl">Billing</span></a>{% endif %}
       <a href="{% url 'leads' %}" class="{% if n|slice:':4' == 'lead' %}on{% endif %}">{% icon "leads" %}<span class="lbl">Leads</span>{% if nav_leads %}<span class="badge-n">{{ nav_leads }}</span>{% endif %}</a>
       <a href="{% url 'contacts' %}" class="{% if n|slice:':7' == 'contact' %}on{% endif %}">{% icon "contacts" %}<span class="lbl">Contacts</span></a>
+      {% if me.sees_everything %}<a href="{% url 'email_home' %}" class="{% if n|slice:':5' == 'email' or n|slice:':8' == 'campaign' %}on{% endif %}">{% icon "mail" %}<span class="lbl">Email</span></a>{% endif %}
     </nav>
     {% endwith %}
     {% minical %}
@@ -104,6 +105,39 @@ document.addEventListener('submit', function(e){
     fetch(f.action, {method:'POST', body:fd, credentials:'same-origin', headers:{'X-Requested-With':'fetch'}}).catch(function(){});
   });
 })();
+// Back to the list where you left off. A list page marks itself with <div data-list="name">;
+// a detail page's <a data-back="name"> returns to that list with its search, filters and scroll position.
+(function(){
+  function store(){ try { return window.sessionStorage; } catch(e){ return null; } }
+  var s = store(), list = document.querySelector('[data-list]');
+  if (list && s) {
+    var key = 'list:' + list.dataset.list;
+    var saved = null; try { saved = JSON.parse(s.getItem(key) || 'null'); } catch(e){}
+    if (saved && saved.url === location.href && saved.restore) {
+      window.scrollTo(0, saved.y || 0);
+      saved.restore = false; s.setItem(key, JSON.stringify(saved));
+    }
+    function save(){ try { s.setItem(key, JSON.stringify({url: location.href, y: window.scrollY, restore: false})); } catch(e){} }
+    window.addEventListener('pagehide', save);
+    document.addEventListener('click', function(e){ if (e.target.closest('a')) save(); }, true);
+  }
+  document.querySelectorAll('a[data-back]').forEach(function(a){
+    var key = 'list:' + a.dataset.back, saved = null;
+    try { saved = s && JSON.parse(s.getItem(key) || 'null'); } catch(e){}
+    if (saved && saved.url) a.href = saved.url;
+    a.addEventListener('click', function(e){
+      if (!saved || !saved.url) return;
+      // Came straight from the list: the browser's own Back keeps everything as it was.
+      if (document.referrer === saved.url && history.length > 1) { e.preventDefault(); history.back(); return; }
+      saved.restore = true; try { s.setItem(key, JSON.stringify(saved)); } catch(e){}
+    });
+  });
+})();
+// Forms that ask first: <form data-confirm="Are you sure?">
+document.addEventListener('submit', function(e){
+  var q = e.target.getAttribute && e.target.getAttribute('data-confirm');
+  if (q && !window.confirm(q)) e.preventDefault();
+}, true);
 // Phone menu button
 (function(){
   var btn = document.querySelector('.hamburger'); if(!btn) return;

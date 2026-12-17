@@ -1,5 +1,5 @@
 # TPLI Studio, the project portal for The Plumb Line Interiors.
-# Four containers: the app, the database, the Cloudflare tunnel, and a nightly backup.
+# Five containers: the app, the email sender, the database, the Cloudflare tunnel, and a nightly backup.
 # Only the tunnel reaches the internet. The app and database open no ports on your network.
 #
 # The project name keeps these containers apart from the TPLR CRM's (which run as app-*).
@@ -28,6 +28,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Sends newsletters and announcements in the background, at the pace your email service allows.
+  mailer:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    entrypoint: ["python", "manage.py", "run_mailer"]
+    depends_on:
+      - web
 
   tunnel:
     image: cloudflare/cloudflared:latest

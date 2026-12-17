@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import views
+from . import views, views_email
 from .throttle import ThrottledLoginView
 
 urlpatterns = [
@@ -68,6 +68,7 @@ urlpatterns = [
     path("contacts/", views.contacts, name="contacts"),
     path("contacts/new/", views.contact_edit, name="contact_new"),
     path("contacts/import/", views.contacts_import, name="contacts_import"),
+    path("contacts/bulk/", views.contacts_bulk, name="contacts_bulk"),
     path("contacts/import/match/", views.contacts_import_map, name="contacts_import_map"),
     path("contacts/import/cancel/", views.contacts_import_cancel, name="contacts_import_cancel"),
     path("contacts/<int:pk>/", views.contact_detail, name="contact_detail"),
@@ -79,5 +80,25 @@ urlpatterns = [
     path("agenda/<str:day>/", views.calendar_day, name="calendar_day"),
     path("settings/", views.settings_page, name="settings"),
     path("theme/", views.set_theme, name="set_theme"),
+    # email and newsletters
+    path("email/", views_email.email_home, name="email_home"),
+    path("email/new/", views_email.campaign_new, name="campaign_new"),
+    path("email/<int:pk>/", views_email.campaign_detail, name="campaign_detail"),
+    path("email/<int:pk>/edit/", views_email.campaign_edit, name="campaign_edit"),
+    path("email/<int:pk>/preview/", views_email.campaign_preview, name="campaign_preview"),
+    path("email/<int:pk>/test/", views_email.campaign_test, name="campaign_test"),
+    path("email/<int:pk>/send/", views_email.campaign_send, name="campaign_send"),
+    path("email/<int:pk>/unschedule/", views_email.campaign_unschedule, name="campaign_unschedule"),
+    path("email/<int:pk>/stop/", views_email.campaign_stop, name="campaign_stop"),
+    path("email/<int:pk>/duplicate/", views_email.campaign_duplicate, name="campaign_duplicate"),
+    path("email/<int:pk>/delete/", views_email.campaign_delete, name="campaign_delete"),
+    path("email/<int:pk>/progress/", views_email.campaign_progress, name="campaign_progress"),
+    # public: what people who get the email can open. Cloudflare Access must bypass /e
+    path("e/u/<str:token>/", views_email.public_unsubscribe, name="public_unsubscribe"),
+    path("e/o/<str:token>.gif", views_email.public_open, name="public_open"),
+    path("e/v/<str:token>/", views_email.public_view, name="public_view"),
+    path("e/img/<str:token>.<str:ext>", views_email.public_image, name="public_image"),
+    path("e/img/<str:token>", views_email.public_image),
+    path("e/logo.png", views_email.public_logo, name="public_logo"),
     path("changelog/", views.changelog, name="changelog"),
 ]

@@ -1,6 +1,7 @@
 {% extends "studio/base.html" %}{% load studio_tags %}
 {% block title %}Contacts{% endblock %}
 {% block content %}
+<div data-list="contacts" hidden></div>
 <div class="top"><div><div class="eyebrow">Clients, contractors, vendors and trades</div><h1>Contacts</h1></div>
   <div class="actions">{% if me.sees_everything %}<a class="btn" href="{% url 'contacts_import' %}">{% icon "upload" %}Import from CSV</a>{% endif %}<a class="btn primary" href="{% url 'contact_new' %}">{% icon "plus" %}New contact</a></div></div>
 <form class="filters" method="get">
@@ -8,12 +9,62 @@
   <select class="input" name="kind" onchange="this.form.submit()"><option value="">Everyone</option>{% for v, l in kinds %}<option value="{{ v }}" {% if v == kind %}selected{% endif %}>{{ l }}s</option>{% endfor %}</select>
   <button class="btn">Search</button>
 </form>
-<div class="card tbl-wrap"><table class="stack">
-  <thead><tr><th>Name</th><th>Type</th><th>Phone</th><th>Email</th><th>Birthday</th><th>Newsletter</th></tr></thead>
-  <tbody>{% for c in contacts %}
-  <tr><td class="stack-title"><a href="{% url 'contact_detail' c.pk %}"><b>{{ c.name }}</b></a>{% if c.company %}<div class="small muted">{{ c.company }}</div>{% endif %}</td>
-    <td data-label="Type">{{ c.get_kind_display }}</td><td data-label="Phone">{% if c.phone %}<a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}</td>
-    <td data-label="Email">{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</td><td class="nowrap" data-label="Birthday">{{ c.birthday_display }}</td><td data-label="Newsletter">{% if c.newsletter_opt_in %}Yes{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="6" class="empty">No contacts found.</td></tr>{% endfor %}</tbody>
-</table></div>
+
+<form method="post" action="{% url 'contacts_bulk' %}" id="bulk">{% csrf_token %}
+  <input type="hidden" name="back" value="{{ request.get_full_path }}">
+  <input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="kind" value="{{ kind }}">
+  <input type="hidden" name="scope" value="picked">
+  <div class="bulkbar" hidden>
+    <span class="bulk-count"><b>0</b> selected</span>
+    {% if total > contacts|length %}<button type="button" class="linkish bulk-all">Select all {{ total }}{% if q or kind %} matching{% endif %}</button>{% endif %}
+    <select class="input" name="action" required>
+      <option value="">Change them…</option>
+      <optgroup label="Newsletter"><option value="newsletter_on">Sign up for the newsletter</option><option value="newsletter_off">Take off the newsletter</option></optgroup>
+      <optgroup label="Type">{% for v, l in kinds %}<option value="kind:{{ v }}">Make them {{ l }}s</option>{% endfor %}</optgroup>
+      {% if me.sees_everything %}<optgroup label="Remove"><option value="delete">Delete</option></optgroup>{% endif %}
+    </select>
+    <button class="btn primary">Apply</button>
+    <button type="button" class="btn bulk-clear">Clear</button>
+  </div>
+
+  <div class="card tbl-wrap"><table class="stack contacts-tbl">
+    <thead><tr><th class="pick"><input type="checkbox" class="check pick-all" aria-label="Select every contact on this page"></th><th>Name</th><th>Type</th><th>Phone</th><th>Email</th><th>Birthday</th><th>Newsletter</th></tr></thead>
+    <tbody>{% for c in contacts %}
+    <tr><td class="pick"><input type="checkbox" class="check pick-one" name="ids" value="{{ c.pk }}" aria-label="Select {{ c.name }}"></td>
+      <td class="stack-title"><a href="{% url 'contact_detail' c.pk %}"><b>{{ c.name }}</b></a>{% if c.company %}<div class="small muted">{{ c.company }}</div>{% endif %}</td>
+      <td data-label="Type">{{ c.get_kind_display }}</td><td data-label="Phone">{% if c.phone %}<a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}</td>
+      <td data-label="Email">{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</td><td class="nowrap" data-label="Birthday">{{ c.birthday_display }}</td><td data-label="Newsletter">{% if c.newsletter_opt_in %}Yes{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="7" class="empty">No contacts found.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if total > contacts|length %}<p class="small muted">Showing the first {{ contacts|length }} of {{ total }}. Search to narrow the list.</p>{% endif %}
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var form = document.getElementById('bulk'); if(!form) return;
+  var bar = form.querySelector('.bulkbar'), count = bar.querySelector('.bulk-count b'), scope = form.querySelector('[name=scope]');
+  var all = form.querySelector('.pick-all'), boxes = [].slice.call(form.querySelectorAll('.pick-one')), allBtn = bar.querySelector('.bulk-all');
+  var total = {{ total }};
+  function picked(){ return boxes.filter(function(b){ return b.checked; }).length; }
+  function update(){
+    var n = picked();
+    if (scope.value === 'all' && n < boxes.length) scope.value = 'picked';
+    bar.hidden = n === 0;
+    count.textContent = scope.value === 'all' ? total : n;
+    all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
+    if (allBtn) allBtn.hidden = scope.value === 'all' || n !== boxes.length;
+    boxes.forEach(function(b){ b.closest('tr').classList.toggle('picked', b.checked); });
+  }
+  all.addEventListener('change', function(){ boxes.forEach(function(b){ b.checked = all.checked; }); scope.value = 'picked'; update(); });
+  boxes.forEach(function(b){ b.addEventListener('change', update); });
+  if (allBtn) allBtn.addEventListener('click', function(){ scope.value = 'all'; update(); });
+  bar.querySelector('.bulk-clear').addEventListener('click', function(){ boxes.forEach(function(b){ b.checked = false; }); scope.value = 'picked'; update(); });
+  form.addEventListener('submit', function(e){
+    var act = form.querySelector('[name=action]').value, n = count.textContent;
+    if (act === 'delete' && !confirm('Delete ' + n + ' contacts for good? Anyone who is the client on a project is kept.')) e.preventDefault();
+  });
+  update();
+})();
+</script>
 {% endblock %}

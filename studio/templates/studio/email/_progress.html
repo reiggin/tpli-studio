@@ -1,0 +1,16 @@
+<div class="card" id="progress" {% if c.status == 'sending' %}hx-get="{% url 'campaign_progress' c.pk %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  <h2>{% if c.status == 'sending' %}Sending…{% elif c.status == 'canceled' %}Stopped{% else %}Sent{% endif %}</h2>
+  {% if c.status == 'sending' %}<div class="meter big"><i style="width:{% widthratio stats.sent|add:stats.failed|add:stats.skipped stats.total 100 %}%"></i></div>
+  <p class="small muted">{{ stats.sent }} of {{ stats.total }} sent. Emails go out a few per second so your mail service doesn't flag them.</p>{% endif %}
+  <div class="estats">
+    <div><span>Sent</span><b>{{ stats.sent }}</b></div>
+    <div><span>Opened</span><b>{{ stats.opened }}{% if stats.sent %} <small>({{ stats.open_rate }}%)</small>{% endif %}</b></div>
+    <div><span>Unsubscribed</span><b>{{ stats.unsubscribed }}</b></div>
+    {% if stats.failed %}<div><span>Failed</span><b class="red">{{ stats.failed }}</b></div>{% endif %}
+    {% if stats.skipped %}<div><span>Skipped</span><b>{{ stats.skipped }}</b></div>{% endif %}
+    {% if stats.queued %}<div><span>Waiting</span><b>{{ stats.queued }}</b></div>{% endif %}
+  </div>
+  {% if c.finished_at %}<p class="small muted">Finished {{ c.finished_at|date:"l, F j \a\t g:i A" }}.</p>{% endif %}
+  <p class="help">Opens are approximate: some inboxes block the tracking picture, and Apple Mail opens every email by itself.</p>
+  {% if c.status == 'sending' %}<form method="post" action="{% url 'campaign_stop' c.pk %}" data-confirm="Stop sending? Anyone not reached yet won't get it.">{% csrf_token %}<button class="btn danger sm">Stop sending</button></form>{% endif %}
+</div>

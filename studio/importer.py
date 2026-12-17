@@ -5,7 +5,7 @@ import io
 import re
 from datetime import date
 
-from .models import Contact
+from .models import Contact, Suppression
 from .textcase import fix_address, fix_name
 
 MAX_BYTES = 3 * 1024 * 1024
@@ -198,8 +198,11 @@ def run_import(headers, rows, mapping, default_kind, duplicates):
     A contact counts as existing when its email matches, or, with no email, its name and phone match."""
     result = {"created": 0, "updated": 0, "skipped": [], "notes": []}
     seen_emails = set()
+    blocked = set(Suppression.objects.values_list("email", flat=True))
     for n, row in enumerate(rows, start=2):  # row 1 is the header
         data, problems = build_contact(row, mapping, default_kind)
+        if data.get("newsletter_opt_in") and data.get("email") and data["email"].lower() in blocked:
+            data["newsletter_opt_in"] = False  # they unsubscribed; an old spreadsheet doesn't sign them back up
         label = data["name"] or f"Row {n}"
         if not data["name"]:
             result["skipped"].append(f"Row {n}: no name, company or email")

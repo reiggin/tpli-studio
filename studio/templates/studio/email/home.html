@@ -1,0 +1,35 @@
+{% extends "studio/base.html" %}{% load studio_tags %}
+{% block title %}Email{% endblock %}
+{% block content %}
+<div data-list="email" hidden></div>
+<div class="top"><div><div class="eyebrow">Newsletters and announcements</div><h1>Email</h1></div>
+  <div class="actions">
+    <form method="post" action="{% url 'campaign_new' %}">{% csrf_token %}<input type="hidden" name="layout" value="announcement"><button class="btn">{% icon "plus" %}New announcement</button></form>
+    <form method="post" action="{% url 'campaign_new' %}">{% csrf_token %}<input type="hidden" name="layout" value="newsletter"><button class="btn primary">{% icon "plus" %}New newsletter</button></form>
+  </div></div>
+
+{% if problems %}<div class="callout amber"><b>Before the first real send:</b><ul class="setup">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>You can write, preview and save drafts in the meantime.</div>{% endif %}
+
+<div class="grid g3 email-stats">
+  <div class="card stat"><div class="l">Newsletter subscribers</div><div class="n">{{ subscribers }}</div><div class="s">Contacts marked as signed up</div></div>
+  <div class="card stat"><div class="l">Contacts with an email</div><div class="n">{{ with_email }}</div><div class="s">Who announcements can reach</div></div>
+  <div class="card stat"><div class="l">Unsubscribed</div><div class="n">{{ suppressed }}</div><div class="s">Never emailed again</div></div>
+</div>
+
+<div class="card tbl-wrap">
+  <table class="stack">
+    <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Sent</th><th>Opened</th></tr></thead>
+    <tbody>{% for c in campaigns %}
+    <tr><td class="stack-title"><a href="{% url 'campaign_detail' c.pk %}"><b>{{ c.name }}</b></a><div class="small muted">{{ c.subject }}</div></td>
+      <td data-label="Type">{{ c.get_layout_display }}</td>
+      <td data-label="Status"><span class="pill {% if c.status == 'sent' %}green{% elif c.status == 'sending' or c.status == 'scheduled' %}blue{% elif c.status == 'canceled' %}red{% endif %}">{{ c.get_status_display }}</span>{% if c.status == 'scheduled' %}<div class="small muted">{{ c.send_at|date:"D M j, g:i A" }}</div>{% elif c.finished_at %}<div class="small muted">{{ c.finished_at|date:"M j, Y" }}</div>{% endif %}</td>
+      <td data-label="Sent">{% if c.n_sent %}{{ c.n_sent }}{% endif %}</td>
+      <td data-label="Opened">{% if c.n_sent %}{% widthratio c.n_open c.n_sent 100 %}%{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">Nothing yet. Start with a newsletter or an announcement above.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+
+{% if recent_unsubs %}<div class="card"><h2>Recently unsubscribed</h2>
+  {% for s in recent_unsubs %}<div class="small"><b>{{ s.email }}</b> <span class="muted">· {{ s.created_at|date:"M j" }}{% if s.campaign %} · from {{ s.campaign.name }}{% endif %}</span></div>{% endfor %}
+  <p class="help">To email someone again after they unsubscribe, they need to ask you. Then remove them in Admin, Do-not-email list.</p></div>{% endif %}
+{% endblock %}

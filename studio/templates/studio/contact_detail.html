@@ -1,6 +1,7 @@
 {% extends "studio/base.html" %}
 {% block title %}{{ contact.name }}{% endblock %}
 {% block content %}
+{% load studio_tags %}<a class="backlink" href="{% url 'contacts' %}" data-back="contacts">{% icon "back" %}Back to contacts</a>
 <div class="top"><div><h1>{{ contact.name }}</h1><div class="muted">{{ contact.get_kind_display }}{% if contact.company %} · {{ contact.company }}{% endif %}</div></div>
   <div class="actions"><a class="btn" href="{% url 'contact_edit' contact.pk %}">Edit</a></div></div>
 <div class="grid g2">
@@ -10,7 +11,7 @@
       <dt>Email</dt><dd>{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}</dd>
       <dt>Address</dt><dd>{{ contact.address }}</dd>
       <dt>Birthday</dt><dd>{{ contact.birthday_display }}</dd>
-      <dt>Newsletter</dt><dd>{% if contact.newsletter_opt_in %}Signed up{% else %}No{% endif %}</dd>
+      <dt>Newsletter</dt><dd>{% if unsub %}Unsubscribed {{ unsub.created_at|date:"M j, Y" }}. Gets no newsletters or announcements.{% elif contact.newsletter_opt_in %}Signed up{% else %}No{% endif %}</dd>
     </dl>
     {% if contact.notes %}<p style="white-space:pre-wrap">{{ contact.notes }}</p>{% endif %}
   </div>

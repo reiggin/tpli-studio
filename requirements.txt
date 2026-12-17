@@ -3,3 +3,4 @@ gunicorn>=22
 whitenoise>=6.7
 psycopg[binary]>=3.2
 PyJWT[crypto]>=2.8
+Pillow>=10.4

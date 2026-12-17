@@ -625,3 +625,166 @@ class CapitalizationTests(TestCase):
         c.refresh_from_db(); keep.refresh_from_db()
         self.assertEqual((c.name, c.address), ("Jane Doe", "12 Elm St, Concord, NC 28025"))
         self.assertEqual(keep.name, "Kim DeLuca")
+
+
+from django.core import mail
+from django.test import override_settings
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_CONFIGURED=True,
+                   EMAIL_RATE_PER_MINUTE=6000, STUDIO_BASE_URL="https://tplistudio.com")
+class EmailTests(Base):
+    def setUp(self):
+        super().setUp()
+        from .models import Campaign, Suppression
+        self.Campaign, self.Suppression = Campaign, Suppression
+        f = FirmSettings.get()
+        f.mailing_address = "123 Main St, Concord, NC 28025"
+        f.save()
+        self.c1 = Contact.objects.create(name="Pat Morgan", email="pat@example.com", newsletter_opt_in=True)
+        self.c2 = Contact.objects.create(name="Pat Dup", email="PAT@example.com", newsletter_opt_in=True)
+        self.c3 = Contact.objects.create(name="Gil Limon", email="gil@example.com", kind="contractor")
+        self.c4 = Contact.objects.create(name="Gone Away", email="gone@example.com", newsletter_opt_in=True)
+        Suppression.objects.create(email="Gone@Example.com")
+        self.client.force_login(self.amy)
+
+    def new(self, layout="newsletter"):
+        self.client.post(reverse("campaign_new"), {"layout": layout})
+        return self.Campaign.objects.latest("pk")
+
+    def test_audience_dedupes_and_leaves_out_unsubscribed(self):
+        from . import emailing
+        c = self.new()
+        self.assertEqual([p.email.lower() for p in emailing.audience(c)], ["pat@example.com"])
+        c.subscribers_only = False
+        self.assertEqual(len(emailing.audience(c)), 2)
+        c.kinds = "contractor"
+        self.assertEqual([p.name for p in emailing.audience(c)], ["Gil Limon"])
+
+    def test_designers_cannot_open_email(self):
+        self.client.force_login(self.des)
+        self.assertEqual(self.client.get(reverse("email_home")).status_code, 403)
+
+    def test_edit_sections_and_picture(self):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        c = self.new()
+        buf = io.BytesIO(); Image.new("RGB", (2400, 1200), "#e9ae9c").save(buf, "JPEG")
+        data = {"name": "Spring", "subject": "Spring news", "preheader": "", "headline": "Hello {first_name}",
+                "intro": "Hi **there**", "button_label": "", "button_url": "", "signoff": "Amy",
+                "subscribers_only": "on", "s0-title": "Kitchen", "s0-body": "Done.", "s0-button_label": "See it",
+                "s0-button_url": "example.com/k", "s1-title": "", "s1-body": "",
+                "hero_upload": SimpleUploadedFile("big.jpg", buf.getvalue(), content_type="image/jpeg")}
+        r = self.client.post(reverse("campaign_edit", args=[c.pk]), data)
+        self.assertEqual(r.status_code, 302)
+        c.refresh_from_db()
+        self.assertEqual(len(c.sections), 1)
+        self.assertEqual(c.sections[0]["button_url"], "https://example.com/k")
+        self.assertEqual(c.hero_image.width, 1200)
+        img = self.client.get(f"/e/img/{c.hero_image.token}.jpg")
+        self.assertEqual(img["Content-Type"], "image/jpeg")
+        pv = self.client.get(reverse("campaign_preview", args=[c.pk])).content.decode()
+        self.assertIn("Hello Amy", pv)
+        self.assertIn("<strong>there</strong>", pv)
+        self.assertIn("123 Main St, Concord", pv)
+
+    def test_send_unsubscribe_and_opens(self):
+        from . import emailing
+        c = self.new()
+        r = self.client.post(reverse("campaign_send", args=[c.pk]), {"when": "now", "confirm": "1"})
+        self.assertEqual(r.status_code, 302)
+        c.refresh_from_db()
+        self.assertEqual(c.status, "sending")
+        self.assertEqual(emailing.send_batch(sleep=lambda s: None), 1)
+        c.refresh_from_db()
+        self.assertEqual(c.status, "sent")
+        self.assertEqual(len(mail.outbox), 1)
+        m = mail.outbox[0]
+        self.assertEqual(m.to, ["pat@example.com"])
+        rec = c.recipients.get()
+        self.assertIn(f"/e/u/{rec.token}/", m.extra_headers["List-Unsubscribe"])
+        self.assertIn("Hi Pat", m.alternatives[0][0])
+        # opening the page alone does not unsubscribe (link scanners); the button does
+        self.client.logout()
+        self.client.get(f"/e/u/{rec.token}/")
+        self.assertFalse(self.Suppression.has("pat@example.com"))
+        self.client.post(f"/e/u/{rec.token}/", {"List-Unsubscribe": "One-Click"})
+        self.assertTrue(self.Suppression.has("pat@example.com"))
+        self.c1.refresh_from_db()
+        self.assertFalse(self.c1.newsletter_opt_in)
+        self.client.get(f"/e/o/{rec.token}.gif")
+        rec.refresh_from_db()
+        self.assertIsNotNone(rec.opened_at)
+
+    def test_send_needs_mailing_address_and_confirmation(self):
+        c = self.new()
+        self.client.post(reverse("campaign_send", args=[c.pk]), {"when": "now"})
+        c.refresh_from_db()
+        self.assertEqual(c.status, "draft")
+        FirmSettings.objects.update(mailing_address="")
+        self.client.post(reverse("campaign_send", args=[c.pk]), {"when": "now", "confirm": "1"})
+        c.refresh_from_db()
+        self.assertEqual(c.status, "draft")
+
+    def test_scheduled_campaign_starts_on_time(self):
+        from . import emailing
+        c = self.new()
+        later = timezone.localtime() + timedelta(hours=2)
+        self.client.post(reverse("campaign_send", args=[c.pk]),
+                         {"when": "later", "send_at": later.strftime("%Y-%m-%dT%H:%M"), "confirm": "1"})
+        c.refresh_from_db()
+        self.assertEqual(c.status, "scheduled")
+        self.assertEqual(emailing.promote_scheduled(), 0)
+        self.assertEqual(emailing.promote_scheduled(timezone.now() + timedelta(hours=3)), 1)
+        c.refresh_from_db()
+        self.assertEqual(c.status, "sending")
+
+    def test_test_send(self):
+        c = self.new("announcement")
+        self.client.post(reverse("campaign_test", args=[c.pk]), {"to": "me@example.com"})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(mail.outbox[0].subject.startswith("[Test]"))
+
+    def test_import_does_not_resubscribe(self):
+        from .importer import run_import
+        run_import(["Name", "Email", "Newsletter"], [["Gone Away", "gone@example.com", "yes"],
+                                                     ["New Person", "new@example.com", "yes"]],
+                   {0: "name", 1: "email", 2: "newsletter"}, "client", "skip")
+        self.assertTrue(Contact.objects.get(email="new@example.com").newsletter_opt_in)
+
+    def test_pages_render(self):
+        c = self.new()
+        for url in [reverse("email_home"), reverse("campaign_edit", args=[c.pk]), reverse("campaign_detail", args=[c.pk])]:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+
+class ContactBulkTests(Base):
+    def setUp(self):
+        super().setUp()
+        from .models import Suppression
+        self.a = Contact.objects.create(name="A One", email="a@example.com")
+        self.b = Contact.objects.create(name="B Two", email="b@example.com")
+        self.c = Contact.objects.create(name="C Three", email="")
+        self.gone = Contact.objects.create(name="Gone", email="gone@example.com")
+        Suppression.objects.create(email="gone@example.com")
+        self.client.force_login(self.amy)
+
+    def test_sign_up_picked_skips_unsubscribed_and_blank(self):
+        r = self.client.post("/contacts/bulk/", {"ids": [self.a.pk, self.c.pk, self.gone.pk], "action": "newsletter_on",
+                                                 "back": "/contacts/?q=x"})
+        self.assertEqual(r["Location"], "/contacts/?q=x")
+        self.assertEqual(set(Contact.objects.filter(newsletter_opt_in=True).values_list("name", flat=True)), {"A One"})
+
+    def test_all_matching_and_type_change(self):
+        self.client.post("/contacts/bulk/", {"scope": "all", "q": "o", "action": "kind:vendor"})
+        self.assertEqual(set(Contact.objects.filter(kind="vendor").values_list("name", flat=True)),
+                         {"A One", "B Two", "Gone"})
+
+    def test_delete_keeps_project_clients_and_needs_admin(self):
+        self.make_project(client=self.a)
+        self.client.post("/contacts/bulk/", {"ids": [self.a.pk, self.b.pk], "action": "delete"})
+        self.assertTrue(Contact.objects.filter(pk=self.a.pk).exists())
+        self.assertFalse(Contact.objects.filter(pk=self.b.pk).exists())
+        self.client.force_login(self.des)
+        self.assertEqual(self.client.post("/contacts/bulk/", {"ids": [self.c.pk], "action": "delete"}).status_code, 403)

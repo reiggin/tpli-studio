@@ -1,3 +1,11 @@
+1.0 beta11 (December 2026)
+
+- New Email section for newsletters and announcements to contacts. Two brand templates (newsletter with up to six sections, and a single announcement), pictures, buttons, and {first_name}. Preview on desktop and phone, send yourself a test, send now or schedule. Sends in the background at your email service's pace, with sent, opened and unsubscribed counts. One-click unsubscribe in every email; unsubscribed addresses are never emailed again.
+- Contacts: tick contacts, or select every contact that matches a search, and change them together: newsletter on or off, contact type, or delete.
+- Back to contacts (and back to leads) returns to the list with your search and scroll position.
+- Contact page shows when someone unsubscribed.
+- Restored the README, which an earlier update emptied by mistake.
+
 1.0 beta10 (December 2026)
 
 - Contact imports now fix names and addresses that arrive in ALL CAPS or all lowercase (JOHN SMITH becomes John Smith; 123 MAIN ST NW becomes 123 Main St NW). Mixed case like McDonald or DeLuca is left as typed.

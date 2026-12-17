@@ -1,0 +1,13 @@
+{% load static %}<div class="public">
+  <div class="login-brand" style="text-align:left;margin-bottom:26px">{% if brand_logo %}<img src="{% url 'public_logo' %}" alt="The Plumb Line Interiors" style="margin:0;max-width:220px">{% endif %}</div>
+  <div class="card">
+  {% if done %}
+    <h1>You're unsubscribed.</h1>
+    <p>We won't send newsletters or announcements to <b>{{ r.email }}</b> again. If that was a mistake, just reply to any of our emails or give us a call.</p>
+  {% else %}
+    <h1>Unsubscribe?</h1>
+    <p>Stop newsletters and announcements from The Plumb Line Interiors to <b>{{ r.email }}</b>.</p>
+    <form method="post">{% csrf_token %}<button class="btn primary">Unsubscribe</button></form>
+  {% endif %}
+  </div>
+</div>

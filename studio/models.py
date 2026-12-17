@@ -65,6 +65,14 @@ class FirmSettings(models.Model):
         help_text="Warn when a timer has run this many hours.")
     budget_warn_percent = models.PositiveSmallIntegerField(default=75)
     budget_alert_percent = models.PositiveSmallIntegerField(default=90)
+    email_from_name = models.CharField(
+        max_length=120, default="The Plumb Line Interiors", help_text="The sender name people see in their inbox.")
+    email_from_address = models.EmailField(
+        blank=True, help_text="Sends from this address. Leave blank to use DEFAULT_FROM_EMAIL from the server settings.")
+    email_reply_to = models.EmailField(blank=True, help_text="Replies go here. Leave blank to use the from address.")
+    mailing_address = models.CharField(
+        max_length=255, blank=True,
+        help_text="Required by law (CAN-SPAM) at the bottom of every newsletter. A street address or a PO box.")
 
     class Meta:
         verbose_name = verbose_name_plural = "Firm settings"
@@ -542,3 +550,133 @@ class Note(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+# ---------- email and newsletters ----------
+
+def short_token():
+    return secrets.token_urlsafe(16)
+
+
+class EmailImage(models.Model):
+    """A picture for an email. Kept in the database so the nightly backup includes it."""
+    token = models.CharField(max_length=40, unique=True, default=short_token)
+    name = models.CharField(max_length=200, blank=True)
+    content_type = models.CharField(max_length=40, default="image/jpeg")
+    data = models.BinaryField()
+    width = models.PositiveIntegerField(default=0)
+    height = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name or self.token
+
+    @property
+    def ext(self):
+        return "png" if self.content_type == "image/png" else "jpg"
+
+
+class Campaign(models.Model):
+    class Layout(models.TextChoices):
+        NEWSLETTER = "newsletter", "Newsletter"
+        ANNOUNCEMENT = "announcement", "Announcement"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SCHEDULED = "scheduled", "Scheduled"
+        SENDING = "sending", "Sending"
+        SENT = "sent", "Sent"
+        CANCELED = "canceled", "Canceled"
+
+    name = models.CharField(max_length=160, help_text="Only your team sees this, e.g. Spring 2027 newsletter.")
+    layout = models.CharField(max_length=20, choices=Layout.choices, default=Layout.NEWSLETTER)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    subject = models.CharField(max_length=200, blank=True)
+    preheader = models.CharField(max_length=200, blank=True,
+                                 help_text="The short preview line most inboxes show after the subject.")
+    headline = models.CharField(max_length=200, blank=True)
+    hero_image = models.ForeignKey(EmailImage, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    intro = models.TextField(blank=True)
+    button_label = models.CharField(max_length=60, blank=True)
+    button_url = models.URLField(blank=True)
+    sections = models.JSONField(default=list, blank=True)
+    signoff = models.TextField(blank=True, default="Warmly,\nAmy and The Plumb Line Interiors team")
+    # audience
+    subscribers_only = models.BooleanField(
+        default=True, help_text="Only contacts marked as signed up for the newsletter.")
+    kinds = models.CharField(max_length=120, blank=True, help_text="Contact types, comma-separated. Blank means all.")
+    # sending
+    send_at = models.DateTimeField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def kind_list(self):
+        return [k for k in self.kinds.split(",") if k]
+
+    @property
+    def editable(self):
+        return self.status in (self.Status.DRAFT, self.Status.SCHEDULED)
+
+
+class CampaignRecipient(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Waiting"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+        SKIPPED = "skipped", "Skipped"
+
+    campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name="recipients")
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="emails")
+    email = models.EmailField()
+    name = models.CharField(max_length=160, blank=True)
+    token = models.CharField(max_length=40, unique=True, default=short_token)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    error = models.CharField(max_length=255, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    unsubscribed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["email"]
+        constraints = [models.UniqueConstraint(fields=["campaign", "email"], name="one_send_per_address")]
+
+    def __str__(self):
+        return f"{self.email} ({self.get_status_display()})"
+
+
+class Suppression(models.Model):
+    """Addresses that never get newsletters, whatever their contact record says."""
+    class Reason(models.TextChoices):
+        UNSUBSCRIBED = "unsubscribed", "Unsubscribed"
+        BOUNCED = "bounced", "Bounced"
+        MANUAL = "manual", "Added by the team"
+
+    email = models.EmailField(unique=True)
+    reason = models.CharField(max_length=14, choices=Reason.choices, default=Reason.UNSUBSCRIBED)
+    campaign = models.ForeignKey(Campaign, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.email
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def has(cls, email):
+        return bool(email) and cls.objects.filter(email=email.strip().lower()).exists()

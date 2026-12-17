@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ subject }}</title>
+<style>
+  body{margin:0;padding:0;background:{{ b.linen }}}
+  a{color:{{ b.slate }}}
+  @media (max-width:620px){
+    .wrap{width:100% !important}
+    .pad{padding-left:24px !important;padding-right:24px !important}
+    .h1{font-size:28px !important;line-height:34px !important}
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:{{ b.linen }};">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:{{ b.linen }};">{{ preheader }}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{{ b.linen }};">
+<tr><td align="center" style="padding:28px 12px 36px 12px;">
+  <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff;">
+    <tr><td align="center" class="pad" style="padding:34px 48px 22px 48px;">
+      <img src="{{ logo_url }}" width="210" alt="The Plumb Line Interiors" style="display:block;width:210px;max-width:70%;height:auto;border:0;outline:none;text-decoration:none;font-family:Georgia,serif;font-size:24px;color:{{ b.slate }};">
+      {% if is_newsletter %}<p style="margin:16px 0 0 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:{{ b.muted }};">Newsletter &middot; {{ month }}</p>{% endif %}
+    </td></tr>
+    <tr><td style="padding:0 48px;" class="pad"><div style="height:2px;line-height:2px;font-size:2px;background:{{ b.blush }};">&nbsp;</div></td></tr>
+    {% if hero_url %}<tr><td style="padding:28px 0 0 0;"><img src="{{ hero_url }}" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>{% endif %}
+    <tr><td class="pad" style="padding:32px 48px 8px 48px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:26px;color:{{ b.ink }};">
+      {% if headline %}<h1 class="h1" style="margin:0 0 18px 0;font-family:Didot,'Bodoni 72',Georgia,'Times New Roman',serif;font-weight:normal;font-size:{% if is_newsletter %}32{% else %}36{% endif %}px;line-height:1.15;color:{{ b.slate_dark }};">{{ headline }}</h1>{% endif %}
+      {{ intro_html|safe }}
+      {% if c.button_label and c.button_url %}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px 0;"><tr><td style="background:{{ b.slate }};border-radius:2px;">
+        <a href="{{ c.button_url }}" style="display:inline-block;padding:14px 26px;font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:bold;letter-spacing:1px;color:#ffffff;text-decoration:none;">{{ c.button_label }}</a>
+      </td></tr></table>
+      {% endif %}
+    </td></tr>
+    {% for s in sections %}
+    <tr><td class="pad" style="padding:10px 48px 6px 48px;">
+      <div style="height:1px;line-height:1px;font-size:1px;background:#e2dfd8;">&nbsp;</div>
+    </td></tr>
+    <tr><td class="pad" style="padding:22px 48px 10px 48px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:26px;color:{{ b.ink }};">
+      {% if s.image_url %}<img src="{{ s.image_url }}" width="504" alt="" style="display:block;width:100%;max-width:504px;height:auto;border:0;margin:0 0 20px 0;">{% endif %}
+      {% if s.title %}<h2 style="margin:0 0 12px 0;font-family:Didot,'Bodoni 72',Georgia,'Times New Roman',serif;font-weight:normal;font-size:24px;line-height:1.2;color:{{ b.slate_dark }};">{{ s.title }}</h2>{% endif %}
+      {{ s.body_html|safe }}
+      {% if s.button_label and s.button_url %}<p style="margin:0 0 16px 0;"><a href="{{ s.button_url }}" style="font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:bold;letter-spacing:1px;color:{{ b.slate }};text-decoration:none;border-bottom:2px solid {{ b.blush }};padding-bottom:2px;">{{ s.button_label }} &rarr;</a></p>{% endif %}
+    </td></tr>
+    {% endfor %}
+    {% if signoff_html %}<tr><td class="pad" style="padding:10px 48px 36px 48px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:26px;color:{{ b.ink }};">{{ signoff_html|safe }}</td></tr>{% endif %}
+  </table>
+  <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
+    <tr><td align="center" class="pad" style="padding:24px 48px 0 48px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:19px;color:{{ b.muted }};">
+      <strong style="color:{{ b.slate_dark }};">{{ firm.email_from_name }}</strong><br>
+      {{ firm.mailing_address }}<br><br>
+      You're getting this email because you're a client or friend of {{ firm.email_from_name }}.<br>
+      <a href="{{ unsubscribe_url }}" style="color:{{ b.slate_dark }};text-decoration:underline;">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="{{ web_url }}" style="color:{{ b.slate_dark }};text-decoration:underline;">View in your browser</a>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+{% if pixel_url %}<img src="{{ pixel_url }}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;">{% endif %}
+</body>
+</html>

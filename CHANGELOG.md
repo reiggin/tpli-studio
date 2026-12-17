@@ -1,3 +1,8 @@
+1.0 beta10 (December 2026)
+
+- Contact imports now fix names and addresses that arrive in ALL CAPS or all lowercase (JOHN SMITH becomes John Smith; 123 MAIN ST NW becomes 123 Main St NW). Mixed case like McDonald or DeLuca is left as typed.
+- New cleanup command for contacts already imported: python manage.py fix_capitalization (preview), then add --apply to save.
+
 1.0 beta9 (December 2026)
 
 - New colors from The Plumb Line brand: slate for buttons and the current item, blush for highlights, linen for the page background and mist for quiet fills. Dark mode now uses deep slate instead of brown.

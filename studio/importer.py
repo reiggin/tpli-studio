@@ -1,10 +1,12 @@
-"""Contacts from a CSV file: read it, guess which column is which, then import with the columns the person confirmed."""
+"""Contacts from a CSV file: read it, guess which column is which, then
+import with the columns the person confirmed."""
 import csv
 import io
 import re
 from datetime import date
 
 from .models import Contact
+from .textcase import fix_address, fix_name
 
 MAX_BYTES = 3 * 1024 * 1024
 MAX_ROWS = 5000
@@ -167,12 +169,12 @@ def build_contact(row, mapping, default_kind):
         vals.get("street"), vals.get("city"),
         " ".join(y for y in [vals.get("state"), vals.get("zip")] if y)] if x)
     data = {
-        "name": name.strip()[:160],
+        "name": fix_name(name.strip())[:160],
         "company": vals.get("company", "")[:160],
         "kind": parse_kind(vals.get("kind", ""), default_kind) if vals.get("kind") else default_kind,
         "email": vals.get("email", "").lower()[:254],
         "phone": vals.get("phone", "")[:40],
-        "address": address[:255],
+        "address": fix_address(address)[:255],
         "notes": vals.get("notes", ""),
         "newsletter_opt_in": truthy(vals.get("newsletter", "")),
     }

@@ -600,3 +600,28 @@ class IconTests(TestCase):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 302)
             self.assertIn(target, r["Location"])
+
+
+class CapitalizationTests(TestCase):
+    def test_names_and_addresses(self):
+        from studio.textcase import fix_address, fix_name
+        self.assertEqual(fix_name("ROBERT MCDONALD JR"), "Robert McDonald Jr")
+        self.assertEqual(fix_name("mary o'brien"), "Mary O'Brien")
+        self.assertEqual(fix_name("Kim DeLuca"), "Kim DeLuca")  # mixed case is left alone
+        self.assertEqual(fix_address("PO BOX 44, KANNAPOLIS, NC 28081"), "PO Box 44, Kannapolis, NC 28081")
+        self.assertEqual(fix_address("1200 w 1st st nw apt 2b, salisbury, nc"), "1200 W 1st St NW Apt 2B, Salisbury, NC")
+        self.assertEqual(fix_address("55 OAK CT"), "55 Oak Ct")
+
+    def test_command_previews_then_applies(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from studio.models import Contact
+        c = Contact.objects.create(name="JANE DOE", address="12 ELM ST, CONCORD, NC 28025")
+        keep = Contact.objects.create(name="Kim DeLuca", address="")
+        call_command("fix_capitalization", stdout=StringIO())
+        c.refresh_from_db()
+        self.assertEqual(c.name, "JANE DOE")
+        call_command("fix_capitalization", "--apply", stdout=StringIO())
+        c.refresh_from_db(); keep.refresh_from_db()
+        self.assertEqual((c.name, c.address), ("Jane Doe", "12 Elm St, Concord, NC 28025"))
+        self.assertEqual(keep.name, "Kim DeLuca")

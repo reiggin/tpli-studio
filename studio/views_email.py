@@ -69,6 +69,8 @@ def email_home(request):
         "subscribers": with_email.filter(newsletter_opt_in=True).count(),
         "with_email": with_email.count(), "suppressed": Suppression.objects.count(),
         "recent_unsubs": Suppression.objects.select_related("campaign")[:8],
+        "postmark_unsubs": emailing.postmark_unsubscribes(),
+        "postmark_sync": emailing.postmark_unsubscribes() and bool(settings.POSTMARK_SERVER_TOKEN),
     })
 
 

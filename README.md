@@ -1,6 +1,6 @@
 # TPLI Studio
 
-Version 1.0 beta11. See `CHANGELOG.md` and `docs/ROADMAP.md`.
+Version 1.0 beta12. See `CHANGELOG.md` and `docs/ROADMAP.md`.
 
 The project portal for The Plumb Line Interiors. It carries every project from first inquiry to close, for Amy, her admin and any designers she adds. It runs on the Unraid server next to the TPLR CRM, at **https://tplistudio.com**.
 
@@ -88,6 +88,8 @@ Then link the TPLI website's "Start your project" button to `https://tplistudio.
 3. **Add the SMTP settings to `.env`** (see the Email block in `.env.example`): `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, and `EMAIL_RATE_PER_MINUTE` under your service's limit. Then run `bash update.sh`.
 4. **In Studio, Admin, Firm settings**: the sender name, from and reply-to addresses, and the **mailing address** (a street address or PO box). The law (CAN-SPAM) requires it in every newsletter; Studio won't send without it.
 5. **In Cloudflare Access**, add `tplistudio.com/e` to the `TPLI Studio public pages` app (step 2 above). Without it, pictures and the unsubscribe link won't open for people who get your emails.
+
+**Postmark:** use the Broadcast stream's SMTP token (Access Key as the user, Secret Key as the password) with `EMAIL_HOST=smtp-broadcasts.postmarkapp.com`. Set `EMAIL_UNSUBSCRIBE=postmark` so emails use Postmark's own unsubscribe link, plus `POSTMARK_SERVER_TOKEN` and `POSTMARK_STREAM` so Postmark's unsubscribes and bounces copy into Studio every 15 minutes.
 
 The `mailer` container sends in the background. To see what it's doing: `docker logs -f tpli-mailer-1`.
 

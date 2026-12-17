@@ -22,6 +22,13 @@ BRAND = {"slate": "#596f7a", "slate_dark": "#3f525c", "ink": "#2c3a41", "blush":
          "linen": "#ece9e2", "mist": "#a6bec3", "muted": "#5b6a71"}
 
 
+PM_UNSUBSCRIBE = "{{{ pm:unsubscribe }}}"
+
+
+def postmark_unsubscribes():
+    return settings.EMAIL_UNSUBSCRIBE == "postmark"
+
+
 def base_url():
     return getattr(settings, "STUDIO_BASE_URL", "").rstrip("/")
 
@@ -143,8 +150,9 @@ def sender():
     return formataddr((firm.email_from_name or settings.FIRM_NAME, address)), firm.email_reply_to or address
 
 
-def render(campaign, recipient=None, preview_name=""):
-    """Return (subject, html, text) for one person. With no recipient, links point nowhere (preview)."""
+def render(campaign, recipient=None, preview_name="", for_sending=False):
+    """Return (subject, html, text) for one person. With no recipient, links point nowhere (preview).
+    for_sending: the copy that goes out (a real send or a test), where Postmark may fill in the unsubscribe link."""
     firm = FirmSettings.get()
     name = recipient.name if recipient else preview_name
     root = base_url()
@@ -166,7 +174,8 @@ def render(campaign, recipient=None, preview_name=""):
         "hero_url": image_url(campaign.hero_image),
         "sections": sections,
         "logo_url": f"{root}/e/logo.png",
-        "unsubscribe_url": f"{root}/e/u/{tok}/" if tok else "#",
+        "unsubscribe_url": (PM_UNSUBSCRIBE if (for_sending and postmark_unsubscribes())
+                            else f"{root}/e/u/{tok}/" if tok else "#"),
         "web_url": f"{root}/e/v/{tok}/" if tok else "#",
         "pixel_url": f"{root}/e/o/{tok}.gif" if tok else "",
         "is_newsletter": campaign.layout == Campaign.Layout.NEWSLETTER,
@@ -186,13 +195,13 @@ def render(campaign, recipient=None, preview_name=""):
 
 
 def build_message(campaign, recipient, connection=None, to=None, subject_prefix=""):
-    subject, html_body, text = render(campaign, recipient, preview_name=(recipient.name if recipient else ""))
+    subject, html_body, text = render(campaign, recipient, preview_name=(recipient.name if recipient else ""),
+                                      for_sending=True)
     from_addr, reply_to = sender()
-    headers = {}
-    if recipient:
+    headers = {"X-PM-Tag": f"studio-{campaign.pk}"}
+    if recipient and not postmark_unsubscribes():  # Postmark adds its own one-click headers
         unsub = f"{base_url()}/e/u/{recipient.token}/"
-        headers = {"List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-                   "X-Campaign": str(campaign.pk)}
+        headers.update({"List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"})
     msg = EmailMultiAlternatives(subject_prefix + subject, text, from_addr, [to or recipient.email],
                                  reply_to=[reply_to], headers=headers, connection=connection)
     msg.attach_alternative(html_body, "text/html")
@@ -201,9 +210,10 @@ def build_message(campaign, recipient, connection=None, to=None, subject_prefix=
 
 def send_test(campaign, to, name=""):
     """One copy to a teammate. The unsubscribe link in a test goes nowhere."""
-    subject, html_body, text = render(campaign, None, preview_name=name)
+    subject, html_body, text = render(campaign, None, preview_name=name, for_sending=True)
     from_addr, reply_to = sender()
-    msg = EmailMultiAlternatives("[Test] " + subject, text, from_addr, [to], reply_to=[reply_to])
+    msg = EmailMultiAlternatives("[Test] " + subject, text, from_addr, [to], reply_to=[reply_to],
+                                 headers={"X-PM-Tag": "studio-test"})
     msg.attach_alternative(html_body, "text/html")
     msg.send()
 
@@ -304,3 +314,46 @@ def stats(campaign):
         "opened": opened, "open_rate": round(100 * opened / sent) if sent else 0,
         "unsubscribed": r.exclude(unsubscribed_at=None).count(),
     }
+
+
+# ---------- Postmark's unsubscribes and bounces, copied into Studio ----------
+
+def sync_postmark_suppressions(fetch=None):
+    """Copy Postmark's suppressions for the broadcast stream into Studio's do-not-email list.
+    Returns how many addresses were new to Studio. Does nothing unless EMAIL_UNSUBSCRIBE=postmark and a token is set."""
+    import json
+    import urllib.request
+    from datetime import datetime as dt
+    if not (postmark_unsubscribes() and settings.POSTMARK_SERVER_TOKEN):
+        return 0
+    if fetch is None:
+        def fetch():
+            req = urllib.request.Request(
+                f"https://api.postmarkapp.com/message-streams/{settings.POSTMARK_STREAM}/suppressions/dump",
+                headers={"Accept": "application/json", "X-Postmark-Server-Token": settings.POSTMARK_SERVER_TOKEN})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read().decode())
+    data = fetch()
+    have = set(Suppression.objects.values_list("email", flat=True))
+    new = 0
+    for s in data.get("Suppressions", []):
+        email = (s.get("EmailAddress") or "").strip().lower()
+        if not email or email in have:
+            continue
+        reason = (Suppression.Reason.BOUNCED if s.get("SuppressionReason") == "HardBounce"
+                  else Suppression.Reason.UNSUBSCRIBED)
+        when = None
+        try:
+            when = dt.fromisoformat(s.get("CreatedAt", ""))
+        except ValueError:
+            pass
+        last = (CampaignRecipient.objects.filter(email=email, status=CampaignRecipient.Status.SENT)
+                .select_related("campaign").order_by("-sent_at").first())
+        Suppression.objects.create(email=email, reason=reason, campaign=last.campaign if last else None)
+        if last and reason == Suppression.Reason.UNSUBSCRIBED and not last.unsubscribed_at:
+            last.unsubscribed_at = when or timezone.now()
+            last.save(update_fields=["unsubscribed_at"])
+        Contact.objects.filter(email__iexact=email).update(newsletter_opt_in=False)
+        have.add(email)
+        new += 1
+    return new

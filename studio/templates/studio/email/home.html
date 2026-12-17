@@ -29,7 +29,9 @@
   </table>
 </div>
 
+{% if postmark_unsubs and not postmark_sync %}<div class="callout small">Postmark handles unsubscribes, but Studio can't see them yet. Add POSTMARK_SERVER_TOKEN and POSTMARK_STREAM to .env so they copy into Studio's list and its counts.</div>{% endif %}
 {% if recent_unsubs %}<div class="card"><h2>Recently unsubscribed</h2>
   {% for s in recent_unsubs %}<div class="small"><b>{{ s.email }}</b> <span class="muted">· {{ s.created_at|date:"M j" }}{% if s.campaign %} · from {{ s.campaign.name }}{% endif %}</span></div>{% endfor %}
+  {% if postmark_unsubs %}<p class="help">Postmark handles the unsubscribe link.{% if postmark_sync %} Its unsubscribes and bounces copy here every 15 minutes.{% endif %}</p>{% endif %}
   <p class="help">To email someone again after they unsubscribe, they need to ask you. Then remove them in Admin, Do-not-email list.</p></div>{% endif %}
 {% endblock %}

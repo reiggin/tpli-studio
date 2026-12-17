@@ -172,3 +172,9 @@ else:
 # Most SMTP services cap how fast you may send. Stay under yours.
 EMAIL_RATE_PER_MINUTE = max(1, int(os.environ.get("EMAIL_RATE_PER_MINUTE", "60")))
 EMAIL_CONFIGURED = bool(EMAIL_HOST and DEFAULT_FROM_EMAIL) or (DEBUG and not EMAIL_HOST)
+# Who runs unsubscribes. "studio" (default): Studio's own link, page and do-not-email list.
+# "postmark": Postmark's unsubscribe link and headers (its default for Broadcast streams). Studio then copies
+# Postmark's unsubscribes and bounces into its own list every 15 minutes, when the token and stream are set.
+EMAIL_UNSUBSCRIBE = os.environ.get("EMAIL_UNSUBSCRIBE", "studio").strip().lower()
+POSTMARK_SERVER_TOKEN = os.environ.get("POSTMARK_SERVER_TOKEN", "").strip()
+POSTMARK_STREAM = os.environ.get("POSTMARK_STREAM", "broadcast").strip()

@@ -788,3 +788,39 @@ class ContactBulkTests(Base):
         self.assertFalse(Contact.objects.filter(pk=self.b.pk).exists())
         self.client.force_login(self.des)
         self.assertEqual(self.client.post("/contacts/bulk/", {"ids": [self.c.pk], "action": "delete"}).status_code, 403)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_CONFIGURED=True,
+                   EMAIL_RATE_PER_MINUTE=6000, STUDIO_BASE_URL="https://tplistudio.com",
+                   EMAIL_UNSUBSCRIBE="postmark", POSTMARK_SERVER_TOKEN="tok", POSTMARK_STREAM="newsletter")
+class PostmarkUnsubscribeTests(Base):
+    def setUp(self):
+        super().setUp()
+        FirmSettings.objects.update_or_create(pk=1, defaults={"mailing_address": "PO Box 1, Concord, NC"})
+        self.pat = Contact.objects.create(name="Pat Morgan", email="pat@example.com", newsletter_opt_in=True)
+        self.client.force_login(self.amy)
+
+    def test_uses_postmark_link_and_copies_its_unsubscribes(self):
+        from . import emailing
+        from .models import Campaign, Suppression
+        self.client.post(reverse("campaign_new"), {"layout": "newsletter"})
+        c = Campaign.objects.latest("pk")
+        self.client.post(reverse("campaign_send", args=[c.pk]), {"when": "now", "confirm": "1"})
+        emailing.send_batch(sleep=lambda s: None)
+        m = mail.outbox[0]
+        self.assertIn('href="{{{ pm:unsubscribe }}}"', m.alternatives[0][0])
+        self.assertIn("{{{ pm:unsubscribe }}}", m.body)
+        self.assertNotIn("List-Unsubscribe", m.extra_headers)
+        # preview never shows the placeholder
+        self.assertNotIn("pm:unsubscribe", self.client.get(reverse("campaign_preview", args=[c.pk])).content.decode())
+        dump = {"Suppressions": [
+            {"EmailAddress": "Pat@Example.com", "SuppressionReason": "ManualSuppression", "Origin": "Recipient",
+             "CreatedAt": "2026-12-17T08:58:33-05:00"},
+            {"EmailAddress": "bad@example.com", "SuppressionReason": "HardBounce", "Origin": "Recipient",
+             "CreatedAt": "2026-12-17T09:00:00-05:00"}]}
+        self.assertEqual(emailing.sync_postmark_suppressions(fetch=lambda: dump), 2)
+        self.assertEqual(emailing.sync_postmark_suppressions(fetch=lambda: dump), 0)
+        self.assertEqual(Suppression.objects.get(email="bad@example.com").reason, "bounced")
+        self.pat.refresh_from_db()
+        self.assertFalse(self.pat.newsletter_opt_in)
+        self.assertEqual(emailing.stats(c)["unsubscribed"], 1)

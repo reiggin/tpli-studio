@@ -1,3 +1,8 @@
+1.0 beta12 (December 2026)
+
+- Email can use Postmark's unsubscribe link and one-click headers instead of Studio's (EMAIL_UNSUBSCRIBE=postmark). Studio copies Postmark's unsubscribes and bounces into its own do-not-email list every 15 minutes, so the counts and the contact pages stay right.
+- Emails are tagged in Postmark's activity (studio-<number>, studio-test) so they're easy to find.
+
 1.0 beta11 (December 2026)
 
 - New Email section for newsletters and announcements to contacts. Two brand templates (newsletter with up to six sections, and a single announcement), pictures, buttons, and {first_name}. Preview on desktop and phone, send yourself a test, send now or schedule. Sends in the background at your email service's pace, with sent, opened and unsubscribed counts. One-click unsubscribe in every email; unsubscribed addresses are never emailed again.

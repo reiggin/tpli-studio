@@ -97,6 +97,7 @@ urlpatterns = [
     path("e/u/<str:token>/", views_email.public_unsubscribe, name="public_unsubscribe"),
     path("e/o/<str:token>.gif", views_email.public_open, name="public_open"),
     path("e/v/<str:token>/", views_email.public_view, name="public_view"),
+    path("e/w/<str:token>/", views_email.public_web_copy, name="public_web_copy"),
     path("e/img/<str:token>.<str:ext>", views_email.public_image, name="public_image"),
     path("e/img/<str:token>", views_email.public_image),
     path("e/logo.png", views_email.public_logo, name="public_logo"),

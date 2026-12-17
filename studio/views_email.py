@@ -346,6 +346,16 @@ def public_view(request, token):
     return HttpResponse(html_body.replace(f'src="{emailing.base_url()}/e/o/{r.token}.gif"', 'src=""'))
 
 
+@never_cache
+def public_web_copy(request, token):
+    """The email in a browser, from a copy not tied to one person (a test send)."""
+    c = emailing.campaign_from_web_token(token)
+    if not c:
+        raise Http404
+    _, html_body, _ = emailing.render(c, None)
+    return HttpResponse(html_body)
+
+
 @cache_control(public=True, max_age=60 * 60 * 24 * 30)
 def public_image(request, token, ext=None):
     img = EmailImage.objects.filter(token=token).only("data", "content_type").first()

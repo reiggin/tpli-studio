@@ -29,6 +29,20 @@ def postmark_unsubscribes():
     return settings.EMAIL_UNSUBSCRIBE == "postmark"
 
 
+def web_token(campaign):
+    """A signed link to the email itself, for copies not tied to one contact (tests)."""
+    from django.core import signing
+    return signing.dumps(campaign.pk, salt="campaign-web-view")
+
+
+def campaign_from_web_token(token):
+    from django.core import signing
+    try:
+        return Campaign.objects.filter(pk=signing.loads(token, salt="campaign-web-view")).first()
+    except signing.BadSignature:
+        return None
+
+
 def base_url():
     return getattr(settings, "STUDIO_BASE_URL", "").rstrip("/")
 
@@ -176,7 +190,8 @@ def render(campaign, recipient=None, preview_name="", for_sending=False):
         "logo_url": f"{root}/e/logo.png",
         "unsubscribe_url": (PM_UNSUBSCRIBE if (for_sending and postmark_unsubscribes())
                             else f"{root}/e/u/{tok}/" if tok else "#"),
-        "web_url": f"{root}/e/v/{tok}/" if tok else "#",
+        "web_url": (f"{root}/e/v/{tok}/" if tok
+                    else f"{root}/e/w/{web_token(campaign)}/" if for_sending else "#"),
         "pixel_url": f"{root}/e/o/{tok}.gif" if tok else "",
         "is_newsletter": campaign.layout == Campaign.Layout.NEWSLETTER,
         "month": (campaign.send_at or timezone.now()).strftime("%B %Y"),

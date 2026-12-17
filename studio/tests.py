@@ -824,3 +824,23 @@ class PostmarkUnsubscribeTests(Base):
         self.pat.refresh_from_db()
         self.assertFalse(self.pat.newsletter_opt_in)
         self.assertEqual(emailing.stats(c)["unsubscribed"], 1)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_CONFIGURED=True,
+                   STUDIO_BASE_URL="https://tplistudio.com")
+class WebCopyTests(Base):
+    def test_test_email_view_in_browser_link_works(self):
+        import re
+        from .models import Campaign
+        FirmSettings.objects.update_or_create(pk=1, defaults={"mailing_address": "PO Box 1"})
+        self.client.force_login(self.amy)
+        self.client.post(reverse("campaign_new"), {"layout": "announcement"})
+        c = Campaign.objects.latest("pk")
+        self.client.post(reverse("campaign_test", args=[c.pk]), {"to": "me@example.com"})
+        html = mail.outbox[0].alternatives[0][0]
+        url = re.search(r'href="https://tplistudio.com(/e/w/[^"]+)"', html).group(1)
+        self.client.logout()
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Hi there", r.content.decode())
+        self.assertEqual(self.client.get("/e/w/forged-token/").status_code, 404)

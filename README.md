@@ -1,6 +1,6 @@
 # TPLI Studio
 
-Version 1.0 beta13. See `CHANGELOG.md` and `docs/ROADMAP.md`.
+Version 1.0 beta14. See `CHANGELOG.md` and `docs/ROADMAP.md`.
 
 The project portal for The Plumb Line Interiors. It carries every project from first inquiry to close, for Amy, her admin and any designers she adds. It runs on the Unraid server next to the TPLR CRM, at **https://tplistudio.com**.
 

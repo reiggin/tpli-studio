@@ -1,3 +1,7 @@
+1.0 beta14 (December 2026)
+
+- "View in your browser" now works in test emails too.
+
 1.0 beta13 (December 2026)
 
 - Fixed "Are you sure?" questions (like deleting a draft) appearing twice.

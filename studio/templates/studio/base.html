@@ -133,11 +133,6 @@ document.addEventListener('submit', function(e){
     });
   });
 })();
-// Forms that ask first: <form data-confirm="Are you sure?">
-document.addEventListener('submit', function(e){
-  var q = e.target.getAttribute && e.target.getAttribute('data-confirm');
-  if (q && !window.confirm(q)) e.preventDefault();
-}, true);
 // Phone menu button
 (function(){
   var btn = document.querySelector('.hamburger'); if(!btn) return;

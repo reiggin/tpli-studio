@@ -1,3 +1,7 @@
+1.0 beta13 (December 2026)
+
+- Fixed "Are you sure?" questions (like deleting a draft) appearing twice.
+
 1.0 beta12 (December 2026)
 
 - Email can use Postmark's unsubscribe link and one-click headers instead of Studio's (EMAIL_UNSUBSCRIBE=postmark). Studio copies Postmark's unsubscribes and bounces into its own do-not-email list every 15 minutes, so the counts and the contact pages stay right.
